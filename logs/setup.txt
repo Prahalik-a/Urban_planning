@@ -1,0 +1,43 @@
+Setup record: Bengaluru Ward Quality Score recomputation
+========================================================
+
+Date: 2026-12-13
+
+Archive used (newest and only copy found on this computer):
+  ~/Downloads/Team18/Team18/team18/new ml/bengaluru_ward_quality_final.zip
+
+SHA-256:
+  6b89278f86683792e54a5e0835be63987e138bc8a016be38a4d5452b0282add4
+
+Archive size: 2,511,918 bytes, file timestamp 2026-12-13 11:01
+
+Copy search: the search covered the home directory, the mounted drives and the
+project folder to depth 6 for this exact file name. No other copy of
+bengaluru_ward_quality_final.zip exists on this computer. Only this archive
+contains the authoritative directory new_ml_fixed/.
+
+Placement:
+  Repository root : bengaluru_ward_quality (new subfolder of the project folder)
+  Working dir     : bengaluru_ward_quality/new_ml_fixed
+  (Paths here are relative, as the repository requires: a test refuses absolute
+  paths in any repository text file.)
+
+Environment:
+  Python requested : 3.13 (README and HANDOFF require 3.13; results were produced with 3.13.9)
+  Python used      : 3.13.11 (the only 3.13 interpreter installed on this computer;
+                     Python 3.13.9 is not present)
+  Virtual env      : new_ml_fixed/.venv, created with "py -3.13 -m venv .venv"
+  Packages         : pip install -r requirements-lock.txt (all versions pinned by the lock file)
+  Interpreter path : .venv/Scripts/python.exe (Windows layout; passed as PYTHON=...)
+
+Run:
+  PYTHON=.venv/Scripts/python.exe bash run_all.sh --recompute
+  Full terminal log: logs/recompute-2026-12-13.log
+
+Notes on environment setup only (no project source, data, result or doc was changed):
+  - Two pip processes collided on the same .venv during installation on this
+    Windows machine (WinError 32: file in use). Both were stopped and the virtual
+    environment was recreated from scratch. requirements-lock.txt then installed
+    once, with all pinned versions.
+  - The lock file was generated on macOS. pip also installs three packages that
+    only Windows needs: colorama, pydeck and watchdog. One test reports this.

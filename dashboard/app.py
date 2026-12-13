@@ -1,0 +1,1362 @@
+"""
+Bengaluru ward quality dashboard (Streamlit).
+
+Run from the repository root:
+
+    streamlit run dashboard/app.py
+
+Pages: Map, Ward profile, Diagnostics, What-if, Compare wards, Rankings, About.
+
+The dashboard only READS artefacts written by the numbered scripts; it never re-estimates
+anything, so every number it shows can be traced to a file:
+
+  results/ward_table.csv               official WQS 2013 + components, zone, out-of-fold prediction,
+                                       80% CV+ interval, residual            (scripts/02_benchmark.py)
+  results/ward_diagnostics.csv         out-of-fold domain contributions      (scripts/06_ward_diagnostics.py)
+  results/ward_deficits.csv            material deficits, indicators to examine (scripts/06)
+  results/metrics.json                 the single source of headline numbers (scripts/02)
+  models/final_model.joblib            final ridge model, loaded through wardq.models.load_final_model
+                                       (version- and data-checked)            (scripts/05_train_final_model.py)
+  data/processed/ward_features.csv     model inputs in their raw units        (scripts/01_build_dataset.py)
+  data/reference/feature_dictionary.csv  labels, units, domains, directions, actionable flags
+  data/raw/BBMP_oldWards.geojson       198-ward boundaries, 2009-2022 delimitation (DataMeet, CC BY-SA 2.5 IN)
+
+Problems of the earlier dashboards that this file is built to avoid (owner's issue numbers):
+
+  3   The map joins the 198 wards to the 198-ward 2009-2022 layer on properties.WARD_NO
+      (tests/test_map.py checks every ward and name).
+  4   What-if change = predict(modified) - predict(unmodified) of the final model, so it is exactly 0
+      when nothing is changed; no "projected rank".
+  10  Every prediction shown comes from the benchmarked final model specification: out-of-fold
+      predictions and intervals from results/, the fitted final model only for what-if changes.
+  11  Zones come from the documented ward-zone lookup (through results/ward_table.csv).
+  15  What-if: association wording, observed-range limits, compositional totals kept, linked inputs
+      updated together, ward-bootstrap range of the change.
+  22  Values are shown in raw units from the feature dictionary; no scaled value is displayed.
+  23  Headline numbers are read from results/metrics.json only.
+
+Also: no league-table labels ("Good"/"Needs work"), rankings use the official score only (tie-aware),
+no in-sample predictions, no caste or tribe variables, and non-causal wording throughout.
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Mapping
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import plotly.graph_objects as go  # noqa: E402
+import shapely  # noqa: E402
+import streamlit as st  # noqa: E402
+from shapely.geometry import mapping, shape  # noqa: E402
+
+from wardq import config as C  # noqa: E402
+from wardq import features as F  # noqa: E402
+from wardq import models as M  # noqa: E402
+from wardq.explain import CONTEXT_GROUP, NO_DEFICIT, NOT_INTERPRETED_GROUP  # noqa: E402
+from wardq.validation import read_result_csv  # noqa: E402
+
+# --------------------------------------------------------------------------------------------------
+# Constants
+# --------------------------------------------------------------------------------------------------
+APP_TITLE = "Bengaluru ward quality"
+PAGES = ("Map", "Ward profile", "Diagnostics", "What-if", "Compare wards", "Rankings", "About")
+MAP_TITLE = "Bengaluru, 198 wards (2009-2022 delimitation)"
+FEATURE_ID_KEY = "properties.WARD_NO"
+SIMPLIFY_DEG = 1e-5        # polygon simplification for display (about 1 m)
+COORD_DECIMALS = 5         # coordinate rounding for display (about 1 m)
+SAME_TOL = 1e-9            # a setting this close to the ward's value counts as unchanged
+GROUP_TOL = 0.05           # percentage points: tolerance for a census question's total
+
+TABLE_PATH = C.RESULTS / "ward_table.csv"
+DIAGNOSTICS_PATH = C.RESULTS / "ward_diagnostics.csv"
+DEFICITS_PATH = C.RESULTS / "ward_deficits.csv"
+
+# Artefact -> what produces it (shown when one is missing).
+ARTEFACTS: dict[Path, str] = {
+    C.WARD_FEATURES: "python scripts/01_build_dataset.py",
+    TABLE_PATH: "python scripts/02_benchmark.py",
+    C.METRICS_PATH: "python scripts/02_benchmark.py",
+    C.FINAL_MODEL_PATH: "python scripts/05_train_final_model.py",
+    C.MODEL_CARD_PATH: "python scripts/05_train_final_model.py",
+    DIAGNOSTICS_PATH: "python scripts/06_ward_diagnostics.py",
+    DEFICITS_PATH: "python scripts/06_ward_diagnostics.py",
+    F.FEATURE_DICTIONARY_PATH: "restore data/reference/feature_dictionary.csv from the repository",
+    C.GEOJSON: "restore data/raw/BBMP_oldWards.geojson from the repository",
+}
+
+TABLE_COLUMNS = ("ward_no", "ward_name", "zone", "outer_zone", "constituency", "wqs_2013", "rank_2013",
+                 "rank_2013_databook", *C.COMPONENTS, "pred_oof", "pi80_lo", "pi80_hi", "residual")
+COMPONENT_LABELS = {"water_2013": "Water", "environment_2013": "Environment",
+                    "sanitation_2013": "Sanitation", "mobility_2013": "Mobility",
+                    "amenities_2013": "Amenities"}
+
+OFFICIAL_LABEL = "Official WQS 2013"
+OOF_LABEL = "Out-of-fold prediction"
+RANK_LABEL = "Rank by official score, 2013"
+RANK_HELP = ("Tie-aware rank of the published two-decimal score: wards with the same score share the best "
+             "rank. The Databook's own rank breaks ties.")
+INTERVAL_LABEL = "80% interval"
+
+# label -> (ward_table column, colour-scale kind)
+MAP_VARIABLES: dict[str, tuple[str, str]] = {
+    "Official WQS 2013 (Janaagraha Databook)": ("wqs_2013", "score"),
+    "Water component, 2013": ("water_2013", "component"),
+    "Environment component, 2013": ("environment_2013", "component"),
+    "Sanitation component, 2013": ("sanitation_2013", "component"),
+    "Mobility component, 2013": ("mobility_2013", "component"),
+    "Amenities component, 2013": ("amenities_2013", "component"),
+    "Out-of-fold prediction (final model)": ("pred_oof", "score"),
+    "Residual: official score minus out-of-fold prediction": ("residual", "residual"),
+}
+
+# Colours (validated reference palette of the data-viz guidelines): one-hue sequential ramp for
+# magnitudes, blue/red with a grey midpoint for signed values, fixed categorical order.
+SEQUENTIAL = [[0.0, "#cde2fb"], [1 / 6, "#9ec5f4"], [2 / 6, "#6da7ec"], [3 / 6, "#3987e5"],
+              [4 / 6, "#256abf"], [5 / 6, "#184f95"], [1.0, "#0d366b"]]
+DIVERGING = [[0.0, "#a32b2b"], [0.25, "#e66767"], [0.5, "#f0efec"], [0.75, "#6da7ec"],
+             [1.0, "#184f95"]]
+POSITIVE, NEGATIVE, NEUTRAL = "#2a78d6", "#e34948", "#898781"
+HIGHLIGHT = "#eb6834"
+ZONE_LINE = "#262624"
+CATEGORICAL = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100")
+
+# Features shown first on the ward profile and in comparisons (all must be in the dictionary).
+KEY_INDICATORS = ("water_tap_treated", "water_within_premises", "lat_flush_sewer", "lat_within_premises",
+                  "drain_closed", "light_electric", "road_density", "lights_per_km", "busstops_per_km2",
+                  "log_busroutes", "parks_per_1k", "vehicles_per_10k", "log_pop", "log_density",
+                  "log_pop_growth", "hh_size_mean")
+
+# What-if links between inputs (verified on the data by tests/test_dashboard.py).
+LATRINE_WITHIN = ("lat_flush_sewer", "lat_flush_septic", "lat_flush_other", "lat_pit_slab", "lat_pit_open",
+                  "nightsoil_open_drain", "nightsoil_human", "nightsoil_animal")
+LATRINE_SUBTOTAL = "lat_within_premises"
+ROAD_DENSITY, LIGHTS_PER_KM, LIGHTS_PER_1K = "road_density", "lights_per_km", "lights_per_1k"
+VEHICLES_PER_10K, VEHICLES_PER_TONNE = "vehicles_per_10k", "vehicles_per_tonne"
+# Inputs never set directly: they follow from other inputs.
+DERIVED_INPUTS = {
+    LATRINE_SUBTOTAL: "subtotal of the latrine types within the premises",
+    LIGHTS_PER_1K: "same streetlights, counted per 1,000 residents of 2011",
+    VEHICLES_PER_TONNE: "same collection vehicles, counted per tonne of daily waste",
+}
+GROUP_TITLES = {
+    "water_source": "Main source of drinking water",
+    "water_location": "Location of the drinking-water source",
+    "latrine": "Type of latrine, or none within the premises",
+    "drainage": "Waste-water outlet",
+    "lighting": "Main source of lighting",
+}
+
+ASSOCIATION_NOTE = (
+    "**Association, not cause.** The change shown is how the final model's prediction moves when these "
+    "inputs take these values while every other input stays as it is. The model learned associations "
+    "across 198 wards from census and municipal data; it does not know what an intervention would do. "
+    "Inputs are correlated with each other, so some associations run against intuition. Treat the result "
+    "as a question to examine in the field, not as an expected effect."
+)
+DIAGNOSTIC_CAVEAT = (
+    "These diagnostics explain the model's **out-of-fold prediction** for this ward, not the official "
+    "score. They list indicators associated with a lower predicted score; examine them in a field audit. "
+    "They are neither causes nor advice on what to do."
+)
+MAP_ATTRIBUTION = ("Ward boundaries: DataMeet, Municipal_Spatial_Data, BBMP_oldWards.geojson "
+                   "(CC BY-SA 2.5 India). Scores: Janaagraha, Ward Quality Score Databook 2013.")
+PAPER_TITLE = ("How much of ward service quality can census data predict? Leakage-audited, spatially "
+               "validated evidence from Bengaluru's 198 wards")
+
+
+class ArtefactError(RuntimeError):
+    """An input file of the dashboard is missing or inconsistent (the message says how to fix it)."""
+
+
+# --------------------------------------------------------------------------------------------------
+# Raw-unit display of model inputs
+# --------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Display:
+    """How a log-scale feature is shown in its natural unit (monotone increasing transforms)."""
+    label: str
+    unit: str
+    to_display: Callable[[np.ndarray], np.ndarray]
+    from_display: Callable[[np.ndarray], np.ndarray]
+
+
+LOG_DISPLAY: dict[str, Display] = {
+    "log_pop": Display("Population, 2011", "persons", np.exp, np.log),
+    "log_density": Display("Population density, 2011", "persons per km²", np.exp, np.log),
+    "log_area": Display("Ward area", "km²", np.exp, np.log),
+    "log_pop_growth": Display("Population growth 2001-2011", "% change",
+                              lambda v: 100.0 * np.expm1(v), lambda d: np.log1p(np.asarray(d) / 100.0)),
+    "log_busroutes": Display("Bus routes serving the ward", "routes", np.expm1, np.log1p),
+}
+
+
+def display_label(feature: str, dictionary: pd.DataFrame) -> str:
+    return LOG_DISPLAY[feature].label if feature in LOG_DISPLAY else str(dictionary.at[feature, "label"])
+
+
+def display_unit(feature: str, dictionary: pd.DataFrame) -> str:
+    return LOG_DISPLAY[feature].unit if feature in LOG_DISPLAY else str(dictionary.at[feature, "unit"])
+
+
+def to_display(feature: str, values):
+    """Model units -> the unit shown to users (identity except for the log features)."""
+    if feature in LOG_DISPLAY:
+        return LOG_DISPLAY[feature].to_display(np.asarray(values, dtype=float))
+    return np.asarray(values, dtype=float)
+
+
+def from_display(feature: str, value: float) -> float:
+    if feature in LOG_DISPLAY:
+        return float(LOG_DISPLAY[feature].from_display(np.asarray(value, dtype=float)))
+    return float(value)
+
+
+def fmt_display(feature: str, value: float, dictionary: pd.DataFrame) -> str:
+    """A displayed value, in its unit, with a precision that suits the unit."""
+    v = float(value)
+    unit = display_unit(feature, dictionary)
+    if not math.isfinite(v):
+        raise ValueError(f"non-finite value for {feature}")
+    if unit.startswith("indicator"):
+        return "yes" if v >= 0.5 else "no"
+    if unit.startswith("%"):
+        return f"{v:.1f}"
+    if unit in ("persons", "persons per km²", "routes", "count"):
+        return f"{v:,.0f}"
+    a = abs(v)
+    if a >= 100:
+        return f"{v:,.0f}"
+    if a >= 10:
+        return f"{v:.1f}"
+    if a >= 1:
+        return f"{v:.2f}"
+    return f"{v:.3f}"
+
+
+def compare_to_median(value: float, median: float, direction: int) -> str:
+    """Direction-aware wording (the dictionary's reviewed direction; 0 = context, no judgement)."""
+    if math.isclose(value, median, rel_tol=1e-9, abs_tol=1e-12):
+        return "equal"
+    above = value > median
+    if direction == 0:
+        return "above" if above else "below"
+    return "more favourable" if above == (direction > 0) else "less favourable"
+
+
+def plural(noun: str) -> str:
+    """'zone' -> 'zones', 'assembly constituency' -> 'assembly constituencies'."""
+    return noun[:-1] + "ies" if noun.endswith("y") else noun + "s"
+
+
+def fmt_p(p: float) -> str:
+    return "< 0.001" if p < 0.001 else f"{p:.3f}"
+
+
+def fmt_change(change: float) -> str:
+    """A what-if change in WQS points: exactly '0.000' when nothing changed, and never a signed zero
+    (a change too small for three decimals is shown with four)."""
+    if change == 0:
+        return "0.000"
+    a = abs(change)
+    return f"{change:+.3f}" if a >= 5e-4 else f"{change:+.4f}" if a >= 5e-5 else f"{change:+.1e}"
+
+
+# --------------------------------------------------------------------------------------------------
+# Loading and checking the artefacts (cached; the file stamps refresh the cache after a re-run)
+# --------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Data:
+    wards: pd.DataFrame          # results/ward_table.csv, index ward_no
+    X: pd.DataFrame              # data/processed/ward_features.csv (model units), index ward_no
+    dictionary: pd.DataFrame     # feature dictionary, index feature
+    diagnostics: pd.DataFrame    # results/ward_diagnostics.csv
+    deficits: pd.DataFrame       # results/ward_deficits.csv, index ward_no
+    metrics: dict                # results/metrics.json
+    medians: pd.Series           # city medians in model units (as in the diagnostics)
+    display_medians: pd.Series   # city medians in display units (median of the converted values)
+    zone_display_medians: pd.DataFrame   # zone x feature medians in display units
+
+
+def _stamp(path: Path) -> int:
+    return path.stat().st_mtime_ns
+
+
+def missing_artefacts() -> list[str]:
+    return [f"{C.rel(p)}  ->  {how}" for p, how in ARTEFACTS.items() if not p.exists()]
+
+
+def _check_ward_set(name: str, wards: pd.Index, expected: pd.Index) -> None:
+    if wards.duplicated().any():
+        raise ArtefactError(f"{name} has duplicated wards.")
+    if set(wards) != set(expected):
+        raise ArtefactError(f"{name} does not cover the same {len(expected)} wards as results/ward_table.csv; "
+                            "re-run the scripts in order (run_all.sh).")
+
+
+def whatif_options(dictionary: pd.DataFrame) -> list[str]:
+    """Inputs offered on the what-if page: actionable, and not derived from other inputs."""
+    return [f for f in dictionary.index if dictionary.at[f, "actionable"] and f not in DERIVED_INPUTS]
+
+
+def check_dashboard_dictionary(dictionary: pd.DataFrame) -> None:
+    """The dashboard's assumptions about the dictionary; raises ArtefactError listing the problems."""
+    problems = []
+    logs = [f for f in dictionary.index if str(dictionary.at[f, "unit"]).startswith("log")]
+    if sorted(logs) != sorted(LOG_DISPLAY):
+        problems.append(f"log-scale features {sorted(logs)} differ from the dashboard's raw-unit "
+                        f"conversions {sorted(LOG_DISPLAY)}")
+    needed = set(KEY_INDICATORS) | set(LATRINE_WITHIN) | set(DERIVED_INPUTS) | {
+        ROAD_DENSITY, LIGHTS_PER_KM, VEHICLES_PER_10K, "log_pop", "log_area", "waste_kg_cap"}
+    absent = sorted(needed - set(dictionary.index))
+    if absent:
+        problems.append(f"features used by the dashboard are missing from the dictionary: {absent}")
+    else:
+        groups = dictionary["compositional_group"]
+        for f in whatif_options(dictionary):
+            g = groups[f]
+            if not g:
+                continue
+            if g not in GROUP_TITLES:
+                problems.append(f"no title for the census question '{g}' of {f}")
+            members = groups.index[groups == g]
+            if not dictionary.loc[members, "actionable"].all():
+                problems.append(f"census question '{g}' mixes actionable and context answers")
+        for f in (ROAD_DENSITY, LIGHTS_PER_KM, VEHICLES_PER_10K):
+            if groups[f]:
+                problems.append(f"{f} is expected outside any census question")
+        if any(groups[f] != "latrine" for f in LATRINE_WITHIN):
+            problems.append("the latrine types within the premises must belong to the 'latrine' question")
+    if problems:
+        raise ArtefactError("feature_dictionary.csv does not match the dashboard: " + "; ".join(problems))
+
+
+@st.cache_data(show_spinner="Loading the results ...")
+def _load_data(stamps: tuple[int, ...]) -> Data:  # stamps only key the cache
+    dictionary = F.load_feature_dictionary().set_index("feature")
+    X = F.load_ward_features()
+    wards = read_result_csv(TABLE_PATH)
+    missing_cols = [c for c in TABLE_COLUMNS if c not in wards.columns]
+    if missing_cols:
+        raise ArtefactError(f"results/ward_table.csv lacks {missing_cols}; re-run python scripts/02_benchmark.py")
+    wards = wards.set_index("ward_no").sort_index()
+    if len(wards) != C.N_WARDS or wards.index.duplicated().any():
+        raise ArtefactError(f"results/ward_table.csv must have {C.N_WARDS} unique wards, found {len(wards)}")
+    if wards[[c for c in TABLE_COLUMNS if c != "ward_no"]].isna().any().any():
+        raise ArtefactError("results/ward_table.csv has empty cells; re-run python scripts/02_benchmark.py")
+    bad_zones = sorted(set(wards["zone"]) - set(C.ZONES))
+    if bad_zones:
+        raise ArtefactError(f"results/ward_table.csv has unknown zones {bad_zones}")
+    _check_ward_set("data/processed/ward_features.csv", X.index, wards.index)
+    X = X.loc[wards.index]
+
+    diagnostics = read_result_csv(DIAGNOSTICS_PATH)
+    _check_ward_set("results/ward_diagnostics.csv", pd.Index(diagnostics["ward_no"].unique()), wards.index)
+    deficits = read_result_csv(DEFICITS_PATH).set_index("ward_no")
+    _check_ward_set("results/ward_deficits.csv", deficits.index, wards.index)
+
+    with open(C.METRICS_PATH, encoding="utf-8") as fh:
+        metrics = json.load(fh)
+    if metrics.get("final_model") != M.FINAL_MODEL or metrics.get("n_features") != X.shape[1] \
+            or metrics.get("n_wards") != len(wards):
+        raise ArtefactError("results/metrics.json does not describe the current final model and data; "
+                            "re-run python scripts/02_benchmark.py")
+    check_dashboard_dictionary(dictionary)
+    medians = X.median()
+    # Medians in the units shown: for a log input the median of exp(x) is not exp(median of x) when the
+    # number of wards is even, so the converted values are summarised, not the converted median.
+    shown = pd.DataFrame({f: to_display(f, X[f].to_numpy()) for f in X.columns}, index=X.index)
+    display_medians = shown.median()
+    zone_display_medians = shown.groupby(wards["zone"]).median()
+    return Data(wards, X, dictionary.loc[list(X.columns)], diagnostics, deficits, metrics, medians,
+                display_medians, zone_display_medians)
+
+
+def load_data() -> Data:
+    missing = missing_artefacts()
+    if missing:
+        raise ArtefactError("Missing input files (run the command after the arrow):\n- " + "\n- ".join(missing))
+    return _load_data(tuple(_stamp(p) for p in ARTEFACTS))
+
+
+@st.cache_resource(show_spinner="Loading the final model ...")
+def _load_final_model(stamps: tuple[int, ...]) -> dict:  # stamps only key the cache
+    return M.load_final_model()
+
+
+def load_final_model() -> dict:
+    """The final model via wardq.models.load_final_model (raises FinalModelError with the fix)."""
+    return _load_final_model(tuple(_stamp(p) for p in (C.FINAL_MODEL_PATH, C.MODEL_CARD_PATH, C.WARD_FEATURES)))
+
+
+@dataclass(frozen=True)
+class Geometry:
+    geojson: dict                                    # simplified, WARD_NO as int
+    names: dict[int, str]                            # WARD_NO -> WARD_NAME of the layer
+    ward_lines: dict[int, tuple[list, list]]         # outline of each ward (lon, lat)
+    zone_lines: dict[str, tuple[list, list]]         # outline of each zone (lon, lat)
+
+
+def _round_coords(coords):
+    if isinstance(coords[0], (int, float)):
+        return [round(float(coords[0]), COORD_DECIMALS), round(float(coords[1]), COORD_DECIMALS)]
+    return [_round_coords(c) for c in coords]
+
+
+def _outline(geom) -> tuple[list, list]:
+    """Exterior and interior rings as one line trace (None separates rings)."""
+    lons, lats = [], []
+    for poly in getattr(geom, "geoms", [geom]):
+        for ring in (poly.exterior, *poly.interiors):
+            xs, ys = ring.coords.xy
+            lons += [round(v, COORD_DECIMALS) for v in xs] + [None]
+            lats += [round(v, COORD_DECIMALS) for v in ys] + [None]
+    return lons, lats
+
+
+def normalise_name(name: str) -> str:
+    """Ward name for comparisons: case, punctuation, spacing and the word 'ward' ignored."""
+    text = "".join(ch if ch.isalnum() else " " for ch in str(name).casefold())
+    return " ".join(w for w in text.split() if w != "ward")
+
+
+@st.cache_resource(show_spinner="Loading the ward map ...")
+def _load_geometry(stamp: int, ward_info: tuple[tuple[int, str, str], ...]) -> Geometry:
+    """The 198-ward layer for display; refuses to draw if wards or names disagree with the data."""
+    with open(C.GEOJSON, encoding="utf-8") as fh:
+        raw = json.load(fh)
+    shapes, names, feats = {}, {}, []
+    for feat in raw["features"]:
+        props = feat["properties"]
+        ward = int(props["WARD_NO"])
+        if ward != props["WARD_NO"] or ward in shapes:
+            raise ArtefactError(f"{C.rel(C.GEOJSON)}: WARD_NO {props['WARD_NO']} is not a unique whole number")
+        geom = shape(feat["geometry"])
+        shapes[ward] = geom
+        names[ward] = str(props["WARD_NAME"])
+        simple = geom.simplify(SIMPLIFY_DEG, preserve_topology=True)
+        feats.append({"type": "Feature",
+                      "properties": {"WARD_NO": ward, "WARD_NAME": names[ward]},
+                      "geometry": {"type": simple.geom_type,
+                                   "coordinates": _round_coords(mapping(simple)["coordinates"])}})
+    data_wards = {ward for ward, _, _ in ward_info}
+    if data_wards != set(shapes):
+        raise ArtefactError(f"{C.rel(C.GEOJSON)} and results/ward_table.csv disagree: wards without a polygon "
+                            f"{sorted(data_wards - set(shapes))}, polygons without data "
+                            f"{sorted(set(shapes) - data_wards)}")
+    # The data's ward names come from this layer and were checked against the Databook and the ward list
+    # when the data were built (wardq.data); this check guards against a different layer file at run time.
+    renamed = [w for w, _, name in ward_info if normalise_name(name) != normalise_name(names[w])]
+    if renamed:
+        raise ArtefactError(f"ward names differ between {C.rel(C.GEOJSON)} and the data for wards {renamed}")
+    zones: dict[str, list] = {}
+    for ward, zone, _ in ward_info:
+        zones.setdefault(zone, []).append(shapes[ward])
+    zone_lines = {z: _outline(shapely.union_all(gs)) for z, gs in sorted(zones.items())}
+    ward_lines = {w: _outline(g) for w, g in shapes.items()}
+    return Geometry({"type": "FeatureCollection", "features": feats}, names, ward_lines, zone_lines)
+
+
+def load_geometry(wards: pd.DataFrame) -> Geometry:
+    info = tuple((int(w), str(z), str(n)) for w, z, n in zip(wards.index, wards["zone"], wards["ward_name"]))
+    return _load_geometry(_stamp(C.GEOJSON), info)
+
+
+# --------------------------------------------------------------------------------------------------
+# Small helpers on the data
+# --------------------------------------------------------------------------------------------------
+def ward_title(data: Data, ward: int) -> str:
+    return f"Ward {ward} · {data.wards.at[ward, 'ward_name']}"
+
+
+def tie_count(data: Data, ward: int) -> int:
+    """Number of OTHER wards with exactly the same published two-decimal score."""
+    score = data.wards.at[ward, "wqs_2013"]
+    return int((data.wards["wqs_2013"] == score).sum() - 1)
+
+
+def rank_text(data: Data, ward: int) -> str:
+    return f"{int(data.wards.at[ward, 'rank_2013'])} of {len(data.wards)}"
+
+
+def databook_rank_text(data: Data, ward: int) -> str:
+    return f"{int(data.wards.at[ward, 'rank_2013_databook'])} of {len(data.wards)}"
+
+
+def interval_text(row: pd.Series) -> str:
+    return f"{row['pi80_lo']:.2f} to {row['pi80_hi']:.2f}"
+
+
+def n_repeats(data: Data) -> int:
+    return int(data.metrics["random_cv"]["n_repeats"])
+
+
+def core_caveat(data: Data) -> str:
+    """Caveat for a core ward: the model does not rank wards within the core (metrics.json)."""
+    wg = data.metrics["within_group"]["core"]
+    return (f"Core ward: among the {wg['n']} core wards the model does not separate better from worse wards "
+            f"(R² {wg['r2_around_group_mean']:.2f} around the core mean, Spearman {wg['spearman']:.2f}; see "
+            "About), so read this prediction and its diagnostics with caution.")
+
+
+def coverage_caveat(data: Data) -> str:
+    """How unevenly the 80% intervals cover different kinds of ward (metrics.json)."""
+    q = data.metrics["intervals"]["conditional_coverage"]["by_observed_quintile"]
+    return (f"The intervals have nearly constant width, so they miss more often for wards with very low or very "
+            f"high official scores: in cross-validation they covered {q['Q1_lowest']:.0%} of the 40 "
+            f"lowest-scoring and {q['Q5_highest']:.0%} of the 40 highest-scoring wards.")
+
+
+def indicator_table(data: Data, ward: int, feats: list[str]) -> pd.DataFrame:
+    """Ward value vs zone and city medians, in raw units, with direction-aware wording."""
+    zone = data.wards.at[ward, "zone"]
+    rows = []
+    for f in feats:
+        direction = int(data.dictionary.at[f, "direction"])
+        value = float(to_display(f, data.X.at[ward, f]))
+        city = float(data.display_medians[f])
+        zmed = float(data.zone_display_medians.at[zone, f])
+        rows.append({
+            "Indicator": display_label(f, data.dictionary),
+            "Unit": display_unit(f, data.dictionary),
+            "Ward": fmt_display(f, value, data.dictionary),
+            f"{zone} zone median": fmt_display(f, zmed, data.dictionary),
+            "City median": fmt_display(f, city, data.dictionary),
+            "Compared with the city median": compare_to_median(value, city, direction),
+            "Domain": data.dictionary.at[f, "domain"],
+            "Reading": {1: "higher is better", -1: "lower is better", 0: "context"}[direction],
+            "feature": f,
+        })
+    return pd.DataFrame(rows)
+
+
+def ward_indicators(data: Data, ward: int) -> list[dict]:
+    raw = data.deficits.at[ward, "indicators"]
+    items = json.loads(raw) if raw else []
+    if not isinstance(items, list):
+        raise ArtefactError(f"results/ward_deficits.csv: indicators of ward {ward} are not a JSON list")
+    return items
+
+
+# --------------------------------------------------------------------------------------------------
+# What-if: constrained modification of the actionable inputs (pure functions, unit-tested)
+# --------------------------------------------------------------------------------------------------
+@dataclass
+class WhatIf:
+    x_orig: pd.Series           # the ward's inputs (model units)
+    x_mod: pd.Series            # modified inputs; equal (bit for bit) where nothing changed
+    reasons: dict[str, str]     # changed feature -> how it changed
+    problems: list[str]         # settings that cannot be honoured (no change is computed)
+    notes: list[str]            # caveats shown with the result
+
+
+def _same(a: float, b: float) -> bool:
+    return abs(float(a) - float(b)) <= SAME_TOL * max(1.0, abs(float(b)))
+
+
+def rebalance(weights: np.ndarray, target: float, lo: np.ndarray, hi: np.ndarray) -> tuple[np.ndarray | None, str]:
+    """
+    Shares that must add up to ``target``: proportional to ``weights`` (the ward's own shares),
+    each kept inside [lo, hi] (the observed range) by clamping and re-distributing the rest
+    among the others. Returns (values, "") or (None, reason) when it cannot be done.
+    """
+    w = np.asarray(weights, dtype=float)
+    lo, hi = np.asarray(lo, dtype=float), np.asarray(hi, dtype=float)
+    if target < lo.sum() - GROUP_TOL or target > hi.sum() + GROUP_TOL:
+        return None, (f"the other answers would have to add up to {target:.1f}%, outside what their observed "
+                      f"ranges allow ({lo.sum():.1f}% to {hi.sum():.1f}%)")
+    x = np.zeros_like(w)
+    fixed = np.zeros(len(w), dtype=bool)
+    for _ in range(len(w) + 1):
+        free = ~fixed
+        rest = target - x[fixed].sum()
+        wf = w[free]
+        if wf.sum() > 0:
+            x[free] = rest * wf / wf.sum()
+        elif abs(rest) <= GROUP_TOL:
+            x[free] = 0.0
+        else:
+            return None, ("every other answer is 0% in this ward, so it is not defined where the remaining "
+                          "households would go; also select the answer that should take them")
+        over = free & (x > hi + 1e-12)
+        under = free & (x < lo - 1e-12)
+        if not (over.any() or under.any()):
+            return x, ""
+        x[over], x[under] = hi[over], lo[under]
+        fixed |= over | under
+    return None, "the answers could not be balanced within their observed ranges"
+
+
+def apply_whatif(x: pd.Series, settings: Mapping[str, float], X: pd.DataFrame,
+                 dictionary: pd.DataFrame) -> WhatIf:
+    """
+    Apply what-if settings (feature -> value in model units) to one ward's inputs ``x``.
+
+    * Only the what-if options can be set; values are clamped to the range observed across the
+      wards (with a note).
+    * Answers to one census question keep the ward's total for that question: the answers that are
+      not set are re-scaled in proportion to the ward's own shares, inside their observed ranges.
+    * Linked inputs follow: the latrine subtotal, streetlights per 1,000 residents (same streetlight
+      count as set by streetlights per road-km and road density) and vehicles per tonne of waste
+      (same vehicle count as vehicles per 10,000 residents).
+    Nothing that is not affected is touched, so with no change ``x_mod`` equals ``x`` exactly.
+    """
+    options = set(whatif_options(dictionary))
+    unknown = sorted(set(settings) - options)
+    if unknown:
+        raise ValueError(f"not adjustable on the what-if page: {unknown}")
+    lo, hi = X.min(), X.max()
+    groups = dictionary["compositional_group"]
+    x_mod = x.copy()
+    reasons: dict[str, str] = {}
+    problems: list[str] = []
+    notes: list[str] = []
+
+    changed = []
+    for f, v in settings.items():
+        if _same(v, x[f]):
+            continue
+        clamped = min(max(float(v), float(lo[f])), float(hi[f]))
+        if clamped != float(v):
+            notes.append(f"{dictionary.at[f, 'label']} was limited to the range observed across the wards.")
+        x_mod[f] = clamped
+        reasons[f] = "set on this page"
+        changed.append(f)
+
+    for g in sorted({groups[f] for f in changed if groups[f]}):
+        members = list(groups.index[groups == g])
+        fixed = [f for f in members if f in settings]
+        free = [f for f in members if f not in settings]
+        title = GROUP_TITLES[g]
+        total = float(x[members].sum())
+        target = total - float(x_mod[fixed].sum())
+        if target < -GROUP_TOL:
+            problems.append(f"{title}: the answers you set add up to {x_mod[fixed].sum():.1f}%, more than this "
+                            f"ward's total of {total:.1f}% for the question. Lower one of them.")
+            continue
+        if not free:
+            if abs(target) > GROUP_TOL:
+                problems.append(f"{title}: all answers are set and add up to {x_mod[fixed].sum():.1f}%, but they "
+                                f"must add up to this ward's total of {total:.1f}%. Deselect one so it can "
+                                "take up the difference.")
+            continue
+        values, why = rebalance(x[free].to_numpy(float), max(target, 0.0), lo[free].to_numpy(float),
+                                hi[free].to_numpy(float))
+        if values is None:
+            problems.append(f"{title}: {why}.")
+            continue
+        at_limit = []
+        for f, v in zip(free, values):
+            if v != x[f]:
+                x_mod[f] = float(v)
+                reasons[f] = f"re-balanced: other answer to '{title}' (total kept at {total:.1f}%)"
+                if v in (lo[f], hi[f]):
+                    at_limit.append(str(dictionary.at[f, "label"]))
+        if at_limit:
+            notes.append(f"{title}: held at the observed limit while re-balancing: {', '.join(at_limit)}.")
+
+    if any(f in reasons for f in LATRINE_WITHIN):
+        delta = float(x_mod[list(LATRINE_WITHIN)].sum() - x[list(LATRINE_WITHIN)].sum())
+        if delta != 0:
+            x_mod[LATRINE_SUBTOTAL] = min(max(float(x[LATRINE_SUBTOTAL]) + delta, 0.0), 100.0)
+            reasons[LATRINE_SUBTOTAL] = "follows: " + DERIVED_INPUTS[LATRINE_SUBTOTAL]
+    if ROAD_DENSITY in reasons or LIGHTS_PER_KM in reasons:
+        pop, area = math.exp(float(x["log_pop"])), math.exp(float(x["log_area"]))
+        road_km = float(x_mod[ROAD_DENSITY]) * area
+        lights = float(x_mod[LIGHTS_PER_KM]) * road_km                 # as in features.build_features
+        x_mod[LIGHTS_PER_1K] = lights / (pop / 1000.0)
+        reasons[LIGHTS_PER_1K] = "follows: " + DERIVED_INPUTS[LIGHTS_PER_1K]
+        if ROAD_DENSITY in reasons and LIGHTS_PER_KM not in reasons:
+            notes.append("Road density changed with streetlights per road-km held, so the number of "
+                         "streetlights changes with the road length.")
+    if VEHICLES_PER_10K in reasons:
+        pop = math.exp(float(x["log_pop"]))
+        vehicles = float(x_mod[VEHICLES_PER_10K]) * pop / 1e4
+        waste_tpd = float(x["waste_kg_cap"]) * pop / 1000.0
+        x_mod[VEHICLES_PER_TONNE] = vehicles / waste_tpd               # as in features.build_features
+        reasons[VEHICLES_PER_TONNE] = "follows: " + DERIVED_INPUTS[VEHICLES_PER_TONNE]
+
+    outside = [f for f in reasons if not (lo[f] - 1e-9 <= x_mod[f] <= hi[f] + 1e-9)]
+    if outside:
+        notes.append("Outside the range observed across the 198 wards (the prediction is an extrapolation): "
+                     + ", ".join(str(dictionary.at[f, "label"]) for f in outside) + ".")
+    if problems:
+        x_mod = x.copy()
+        reasons = {}
+    return WhatIf(x, x_mod, reasons, problems, notes)
+
+
+def whatif_change(final: dict, wi: WhatIf) -> tuple[dict, pd.DataFrame]:
+    """
+    Change of the final model's prediction, predict(modified) - predict(unmodified), with its
+    ward-bootstrap range, and the exact per-input split (coefficient / scale x input change).
+    """
+    feats = list(final["features"])
+    A = wi.x_orig[feats].to_frame().T.astype(float)
+    B = wi.x_mod[feats].to_frame().T.astype(float)
+    res = M.predict_change(final, A, B, level=float(final["bootstrap_level"])).iloc[0]
+    pipe = final["pipeline"]
+    per_unit = pd.Series(np.ravel(pipe.named_steps["model"].coef_) / pipe.named_steps["scale"].scale_,
+                         index=feats)
+    delta = B.iloc[0] - A.iloc[0]
+    split = per_unit * delta
+    if not math.isclose(float(split.sum()), float(res["change"]), rel_tol=0, abs_tol=1e-9):
+        raise RuntimeError("the per-input split does not add up to the model's change; the final model is "
+                           "not the linear pipeline the dashboard expects")
+    summary = {"change": float(res["change"]), "lo": float(res["change_lo"]), "hi": float(res["change_hi"])}
+    return summary, split[delta != 0]
+
+
+# --------------------------------------------------------------------------------------------------
+# Figures
+# --------------------------------------------------------------------------------------------------
+def map_figure(data: Data, geo: Geometry, variable: str, selected: int | None, show_zones: bool) -> go.Figure:
+    """Choropleth of one ward_table column on the 198-ward layer (joined on properties.WARD_NO)."""
+    column, kind = MAP_VARIABLES[variable]
+    t = data.wards
+    z = t[column].astype(float)
+    if kind == "residual":
+        m = float(np.abs(z).max())
+        scale, zmin, zmax = DIVERGING, -m, m
+    elif kind == "score":            # official score and prediction share one scale
+        both = pd.concat([t["wqs_2013"], t["pred_oof"]])
+        scale, zmin, zmax = SEQUENTIAL, float(both.min()), float(both.max())
+    else:
+        scale, zmin, zmax = SEQUENTIAL, float(z.min()), float(z.max())
+    custom = np.column_stack([
+        t.index.astype(str), t["ward_name"], t["zone"], t["wqs_2013"].map("{:.2f}".format),
+        t["pred_oof"].map("{:.2f}".format), t.apply(interval_text, axis=1)])
+    fig = go.Figure(go.Choropleth(
+        geojson=geo.geojson, featureidkey=FEATURE_ID_KEY, locations=t.index.to_numpy(dtype=int),
+        z=z.to_numpy(), zmin=zmin, zmax=zmax, colorscale=scale,
+        marker_line_color="rgba(255,255,255,0.75)", marker_line_width=0.5,
+        colorbar=dict(title=dict(text=variable.split(":")[0].split(" (")[0], side="right"), thickness=12,
+                      len=0.75),
+        customdata=custom,
+        hovertemplate=("<b>Ward %{customdata[0]} · %{customdata[1]}</b><br>Zone: %{customdata[2]}<br>"
+                       f"{variable}: %{{z:.2f}}<br>{OFFICIAL_LABEL}: %{{customdata[3]}}<br>"
+                       f"{OOF_LABEL}: %{{customdata[4]}} (80% interval %{{customdata[5]}})<extra></extra>"),
+        name=variable))
+    if show_zones:
+        lons, lats = [], []
+        for zlon, zlat in geo.zone_lines.values():
+            lons += zlon
+            lats += zlat
+        fig.add_trace(go.Scattergeo(lon=lons, lat=lats, mode="lines", line=dict(color=ZONE_LINE, width=1.6),
+                                    hoverinfo="skip", name="Zone boundaries", showlegend=False))
+    if selected is not None:
+        lon, lat = geo.ward_lines[selected]
+        fig.add_trace(go.Scattergeo(lon=lon, lat=lat, mode="lines", line=dict(color=HIGHLIGHT, width=3),
+                                    hoverinfo="skip", name="Selected ward", showlegend=False))
+    fig.update_geos(fitbounds="locations", visible=False, projection_type="mercator",
+                    bgcolor="rgba(0,0,0,0)")
+    fig.update_layout(height=640, margin=dict(l=0, r=0, t=0, b=0), dragmode="pan")
+    return fig
+
+
+def domain_figure(rows: pd.DataFrame) -> go.Figure:
+    """Signed domain contributions (mean over CV repeats, SD as error bar), threshold at -TAU."""
+    labels = [f"{d}: {v:+.2f}" + (" (material deficit)" if m else "")
+              for d, v, m in zip(rows["domain"], rows["contrib_mean"], rows["material"])]
+    colours = [NEUTRAL if k != "service" else (NEGATIVE if v < 0 else POSITIVE)
+               for k, v in zip(rows["kind"], rows["contrib_mean"])]
+    fig = go.Figure(go.Bar(
+        x=rows["contrib_mean"], y=labels, orientation="h", marker_color=colours,
+        error_x=dict(type="data", array=rows["contrib_sd"], color=NEUTRAL, thickness=1.2, width=4),
+        customdata=np.column_stack([rows["contrib_sd"], rows["share_repeats_le_minus_tau"] * 100]),
+        hovertemplate=("%{y}<br>Contribution: %{x:+.3f} WQS points (SD %{customdata[0]:.3f})<br>"
+                       "Repeats at or below the threshold: %{customdata[1]:.0f}%<extra></extra>")))
+    fig.add_vline(x=-C.TAU, line_dash="dash", line_color=NEGATIVE, line_width=1,
+                  annotation_text=f"materiality threshold ({-C.TAU:.2f})", annotation_position="top")
+    fig.add_vline(x=0, line_color=NEUTRAL, line_width=1)
+    span = float(np.max(np.abs(rows["contrib_mean"]) + rows["contrib_sd"]))
+    fig.update_layout(height=60 + 48 * len(rows), margin=dict(l=0, r=40, t=30, b=0), showlegend=False,
+                      xaxis=dict(title="Contribution to the out-of-fold prediction (WQS points)",
+                                 range=[-max(span, C.TAU) * 1.35, max(span, C.TAU) * 1.35], zeroline=False),
+                      yaxis=dict(autorange="reversed"))
+    return fig
+
+
+def ranking_figure(t: pd.DataFrame) -> go.Figure:
+    """Official scores in rank order with the out-of-fold prediction and its 80% interval (not ranked)."""
+    t = t.sort_values(["rank_2013", "ward_no"])
+    x = np.arange(1, len(t) + 1)
+    names = (t["ward_no"].astype(str) + " · " + t["ward_name"]).to_numpy()
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=x, y=t["pred_oof"], mode="markers", name="Out-of-fold prediction with 80% interval",
+        marker=dict(color=NEUTRAL, size=5),
+        error_y=dict(type="data", symmetric=False, array=t["pi80_hi"] - t["pred_oof"],
+                     arrayminus=t["pred_oof"] - t["pi80_lo"], color="rgba(137,135,129,0.45)", thickness=1,
+                     width=0),
+        customdata=np.column_stack([names, t.apply(interval_text, axis=1)]),
+        hovertemplate="%{customdata[0]}<br>Prediction %{y:.2f} (80% interval %{customdata[1]})"
+                      "<extra></extra>"))
+    fig.add_trace(go.Scatter(
+        x=x, y=t["wqs_2013"], mode="markers", name=OFFICIAL_LABEL,
+        marker=dict(color=POSITIVE, size=8, line=dict(color="white", width=1)),
+        customdata=np.column_stack([names, t["rank_2013"].astype(int).astype(str)]),
+        hovertemplate="%{customdata[0]}<br>Official WQS 2013 %{y:.2f}, rank %{customdata[1]}<extra></extra>"))
+    fig.update_layout(height=420, margin=dict(l=0, r=0, t=10, b=0),
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+                      xaxis=dict(title="Wards in order of the official rank (1 = highest score)"),
+                      yaxis=dict(title="WQS (0-10)"))
+    return fig
+
+
+def components_figure(data: Data, wards: list[int]) -> go.Figure:
+    fig = go.Figure()
+    labels = list(COMPONENT_LABELS.values())
+    for colour, w in zip(CATEGORICAL, wards):
+        values = data.wards.loc[w, list(COMPONENT_LABELS)].astype(float).to_numpy()
+        fig.add_trace(go.Bar(x=labels, y=values, name=ward_title(data, w), marker_color=colour,
+                             text=[f"{v:.2f}" for v in values], textposition="outside",
+                             hovertemplate="%{x}: %{y:.2f}<extra>" + ward_title(data, w) + "</extra>"))
+    fig.update_layout(barmode="group", bargap=0.25, bargroupgap=0.08, height=380,
+                      margin=dict(l=0, r=0, t=10, b=0), yaxis=dict(title="Component score (0-10)"),
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
+    return fig
+
+
+# --------------------------------------------------------------------------------------------------
+# Pages
+# --------------------------------------------------------------------------------------------------
+def page_map(data: Data, ward: int) -> None:
+    st.header(MAP_TITLE)
+    try:
+        geo = load_geometry(data.wards)
+    except ArtefactError as err:
+        st.error(f"The map cannot be drawn: {err}")
+        return
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    variable = c1.selectbox("Colour wards by", list(MAP_VARIABLES), key="map_variable")
+    show_zones = c2.toggle("Zone boundaries", value=True, key="map_zones")
+    left, right = st.columns([0.7, 0.3], gap="large")
+    with left:
+        st.plotly_chart(map_figure(data, geo, variable, ward, show_zones), key="map_chart",
+                        config={"scrollZoom": True, "displaylogo": False})
+        st.caption("Orange outline: the ward selected in the sidebar. Dark lines: the eight BBMP zones. "
+                   "Scroll to zoom, drag to pan, hover for values. " + MAP_ATTRIBUTION)
+    column, kind = MAP_VARIABLES[variable]
+    row = data.wards.loc[ward]
+    with right:
+        st.subheader(ward_title(data, ward))
+        st.caption(f"{row['zone']} zone · {row['constituency']} constituency")
+        st.metric(OFFICIAL_LABEL, f"{row['wqs_2013']:.2f}", border=True,
+                  help="Janaagraha Ward Quality Score Databook 2013, scale 0-10.")
+        if column != "wqs_2013":
+            st.metric(variable, f"{row[column]:+.2f}" if kind == "residual" else f"{row[column]:.2f}",
+                      border=True)
+        st.caption(f"{RANK_LABEL}: {rank_text(data, ward)} (tie-aware; Databook rank "
+                   f"{databook_rank_text(data, ward)}). {OOF_LABEL}: {row['pred_oof']:.2f} "
+                   f"({INTERVAL_LABEL} {interval_text(row)}).")
+        if row["outer_zone"] == 0:
+            st.caption(core_caveat(data))
+    if kind == "residual":
+        st.info("Residual = official score minus the out-of-fold prediction. Positive (blue): the official "
+                "score is higher than the census and municipal data predict; negative (red): lower. It "
+                "collects everything the model does not capture, including survey noise. It is not a rating "
+                "of the ward.")
+    elif column == "pred_oof":
+        wg = data.metrics["within_group"]["core"]
+        st.info("Out-of-fold prediction: the mean prediction of models that never saw this ward (repeated "
+                f"5-fold cross-validation, {n_repeats(data)} repeats). It shares the colour scale of the official "
+                f"score. Typical error: RMSE {data.metrics['random_cv']['rmse']:.2f} WQS points. Most of the "
+                "pattern is the step between the core and the outer zones: among the "
+                f"{wg['n']} core wards the predictions do not separate better from worse wards "
+                f"(Spearman {wg['spearman']:.2f}).")
+    st.subheader("Zones at a glance")
+    zt = data.wards.groupby("zone").agg(
+        wards=("ward_name", "size"), core_or_outer=("outer_zone", "first"),
+        median_official=("wqs_2013", "median"), median_prediction=("pred_oof", "median")).reset_index()
+    zt["core_or_outer"] = zt["core_or_outer"].map({0: "core", 1: "outer"})
+    st.dataframe(zt.rename(columns={"zone": "Zone", "wards": "Wards", "core_or_outer": "Core or outer",
+                                    "median_official": "Median official WQS 2013",
+                                    "median_prediction": "Median out-of-fold prediction"}),
+                 hide_index=True, key="zone_table",
+                 column_config={"Median official WQS 2013": st.column_config.NumberColumn(format="%.2f"),
+                                "Median out-of-fold prediction": st.column_config.NumberColumn(format="%.2f")})
+
+
+def page_profile(data: Data, ward: int) -> None:
+    row = data.wards.loc[ward]
+    st.header(ward_title(data, ward))
+    st.caption(f"{row['zone']} zone ({'outer' if row['outer_zone'] == 1 else 'core'}) · "
+               f"{row['constituency']} assembly constituency")
+    c1, c2, c3 = st.columns(3)
+    c1.metric(OFFICIAL_LABEL, f"{row['wqs_2013']:.2f}", border=True,
+              help="Janaagraha Ward Quality Score Databook 2013 (survey 2012-13), scale 0-10, higher is better.")
+    ties = tie_count(data, ward)
+    c2.metric(RANK_LABEL, rank_text(data, ward), border=True, help=RANK_HELP)
+    c3.metric(OOF_LABEL, f"{row['pred_oof']:.2f}", border=True,
+              help="Mean prediction of the final model specification fitted without this ward "
+                   "(repeated 5-fold cross-validation).")
+    c2.caption((f"Shared with {ties} other ward{'s' if ties != 1 else ''} with the same score. " if ties
+                else "No other ward has the same score. ")
+               + f"Databook rank: {databook_rank_text(data, ward)}.")
+    c3.caption(f"{INTERVAL_LABEL} {interval_text(row)} (nested CV+, bounds averaged over the "
+               f"{n_repeats(data)} repeats). Official minus prediction: {row['residual']:+.2f}. "
+               + coverage_caveat(data))
+    if row["outer_zone"] == 0:
+        st.caption(core_caveat(data))
+
+    st.subheader("Official component scores, 2013")
+    zone = row["zone"]
+    comp = pd.DataFrame({
+        "Component": list(COMPONENT_LABELS.values()),
+        "Ward": [row[c] for c in COMPONENT_LABELS],
+        f"{zone} zone median": [data.wards.loc[data.wards["zone"] == zone, c].median() for c in COMPONENT_LABELS],
+        "City median": [data.wards[c].median() for c in COMPONENT_LABELS],
+    })
+    st.dataframe(comp, hide_index=True, key="component_table",
+                 column_config={c: st.column_config.NumberColumn(format="%.2f") for c in comp.columns[1:]})
+    st.caption("Source: Janaagraha Ward Quality Score Databook 2013. The model never uses the components.")
+
+    st.subheader("Key indicators (raw units)")
+    st.dataframe(indicator_table(data, ward, list(KEY_INDICATORS)), hide_index=True, key="key_indicators",
+                 column_order=["Indicator", "Unit", "Ward", f"{zone} zone median", "City median",
+                               "Compared with the city median", "Reading"])
+    st.caption("Census 2011 shares are % of households; infrastructure rates come from BBMP inventories "
+               "(undated, after 2013) and waste rates from January 2019, per resident of 2011. 'More/less "
+               "favourable' follows the reviewed direction of the feature dictionary; context variables are "
+               "not judged.")
+    with st.expander(f"All {data.X.shape[1]} model inputs"):
+        st.dataframe(indicator_table(data, ward, list(data.X.columns)), hide_index=True, key="all_indicators",
+                     column_order=["Domain", "Indicator", "Unit", "Ward", f"{zone} zone median", "City median",
+                                   "Compared with the city median", "Reading"])
+
+
+def group_inputs(data: Data) -> dict[str, str]:
+    """For each diagnostics group, the inputs whose contributions it can add up (display labels)."""
+    d = data.dictionary
+    out = {}
+    for g in dict.fromkeys(data.diagnostics["domain"]):
+        if g == CONTEXT_GROUP:
+            ctx = d.index[d["direction"].astype(int) == 0]
+            out[g] = (f"all {len(ctx)} context inputs (direction 0), from: "
+                      + ", ".join(dict.fromkeys(d.loc[ctx, "domain"])))
+        elif g == NOT_INTERPRETED_GROUP:
+            out[g] = "any service input in a repeat where its fold-model coefficient runs against the reviewed " \
+                     "direction"
+        else:
+            members = [f for f in d.index if d.at[f, "domain"] == g and int(d.at[f, "direction"]) != 0]
+            out[g] = ", ".join(display_label(f, d) for f in members)
+    return out
+
+
+def page_diagnostics(data: Data, ward: int) -> None:
+    st.header(f"Diagnostics: {ward_title(data, ward)}")
+    st.info(DIAGNOSTIC_CAVEAT)
+    if data.wards.at[ward, "outer_zone"] == 0:
+        st.caption(core_caveat(data))
+    rows = data.diagnostics[data.diagnostics["ward_no"] == ward].copy()
+    rows["order"] = (rows["kind"] != "service").astype(int)
+    rows = rows.sort_values(["order"], kind="stable")
+    d = data.deficits.loc[ward]
+    main = str(d["main_deficit_domain"])
+    n_flagged = int((data.deficits["main_deficit_domain"] != NO_DEFICIT).sum())
+    reps = n_repeats(data)
+    k_min = math.ceil(C.STABILITY * reps - 1e-9)
+    if main == NO_DEFICIT:
+        st.markdown("#### No material deficit identified")
+        st.caption("No service domain lowers this ward's out-of-fold prediction by at least "
+                   f"{C.TAU:.2f} WQS points in at least {k_min} of the {reps} cross-validation repeats.")
+    else:
+        material = json.loads(d["material_domains"])
+        st.markdown(f"#### Material deficit{'s' if len(material) > 1 else ''}: {', '.join(material)}")
+        st.caption(f"Largest: {main} ({float(d['main_deficit_contrib_mean']):+.2f} WQS points in the "
+                   f"out-of-fold prediction). Rule: a service domain whose contributions add up to at most "
+                   f"{-C.TAU:.2f} WQS points in at least {k_min} of the {reps} cross-validation repeats.")
+    st.caption(f"Across the city, {n_flagged} of {len(data.deficits)} wards have at least one material deficit.")
+
+    st.subheader("Contribution of each domain to the predicted score")
+    st.plotly_chart(domain_figure(rows), key="domain_chart", config={"displaylogo": False})
+    st.caption("Each service bar adds up the contributions of that domain's service indicators (direction ≠ 0 "
+               "in the feature dictionary; listed in the table below): how far they move this ward's prediction "
+               f"away from the city-average prediction (out of fold, mean over {reps} repeats; the error bar is "
+               "the SD over repeats). Blue raises, red lowers the prediction. A service indicator counts in its "
+               "domain only in repeats where its coefficient has the expected sign; otherwise it goes to the grey "
+               "'not interpreted' bar. All other inputs form the grey context bar. Neither grey bar is ever "
+               "reported as a deficit.")
+    inputs = group_inputs(data)
+    table = rows[["domain", "contrib_mean", "contrib_sd", "share_repeats_le_minus_tau", "material"]].rename(
+        columns={"domain": "Domain", "contrib_mean": "Contribution (WQS points)", "contrib_sd": "SD over repeats",
+                 "share_repeats_le_minus_tau": "Share of repeats at or below the threshold",
+                 "material": "Material deficit"})
+    table["Inputs counted"] = table["Domain"].map(inputs)
+    st.dataframe(table, hide_index=True, key="domain_table",
+                 column_config={"Contribution (WQS points)": st.column_config.NumberColumn(format="%+.3f"),
+                                "SD over repeats": st.column_config.NumberColumn(format="%.3f"),
+                                "Share of repeats at or below the threshold":
+                                    st.column_config.NumberColumn(format="percent")})
+
+    st.subheader("Indicators to examine")
+    items = ward_indicators(data, ward)
+    if not items:
+        st.write("None listed for this ward.")
+    else:
+        st.caption("Indicators associated with a lower predicted score; examine in a field audit. Listed only "
+                   f"if the indicator is a service measure, lowers the prediction in at least {k_min} of the "
+                   f"{reps} repeats and by at least {C.TAU_INDICATOR:.2f} WQS points on average, lies on the less "
+                   "favourable side of the city median, belongs to a material domain, and the models that "
+                   f"explained this ward (none of which saw it) give it the expected sign in at least {k_min} of "
+                   f"the {reps} repeats.")
+        ind = pd.DataFrame([{
+            "Indicator": display_label(it["feature"], data.dictionary), "Domain": it["domain"],
+            "Ward": fmt_display(it["feature"], to_display(it["feature"], it["value"]), data.dictionary),
+            "City median": fmt_display(it["feature"], data.display_medians[it["feature"]], data.dictionary),
+            "Unit": display_unit(it["feature"], data.dictionary),
+            "Contribution (WQS points)": float(it["contrib_mean"]),
+            "feature": it["feature"]} for it in items])
+        show_all = len(ind) <= 5 or st.toggle(f"Show all {len(ind)} indicators", key=f"diag_all_{ward}")
+        st.dataframe(ind if show_all else ind.head(5), hide_index=True, key="indicator_table",
+                     column_order=["Indicator", "Domain", "Ward", "City median", "Unit",
+                                   "Contribution (WQS points)"],
+                     column_config={"Contribution (WQS points)": st.column_config.NumberColumn(format="%+.3f")})
+    with st.expander("How to read these diagnostics"):
+        st.markdown(
+            "- The explanations come from the final model specification (ridge regression) fitted **without** "
+            f"this ward, in every fold of a repeated 5-fold cross-validation ({reps} repeats), and are averaged. "
+            "Nothing in them depends on this ward's own official score. They are deterministic: re-running "
+            "gives the same numbers.\n"
+            "- A contribution is the model coefficient times the ward's distance from the training mean, so "
+            "the contributions add up exactly to the prediction.\n"
+            "- The diagnostics describe the prediction, not the official score. A ward with a high official "
+            "score can still have a material deficit in its prediction, and the other way round.\n"
+            f"- 'At least {k_min} of {reps} repeats' only removes the noise of how wards are split into folds; "
+            "it does not measure how uncertain the coefficients themselves are.\n"
+            "- Inputs are correlated (for example, sewer connections and closed drainage), so a domain's "
+            "contribution reflects the pattern of the ward's census answers, not a single cause.")
+
+
+def expected_sign(wi: WhatIf, dictionary: pd.DataFrame) -> int:
+    """Sign of the change one would expect from the reviewed directions of the inputs set on the page
+    (+1: they were moved towards 'better'), 0 when they point both ways."""
+    total = sum(int(dictionary.at[g, "direction"]) * np.sign(float(wi.x_mod[g]) - float(wi.x_orig[g]))
+                for g, r in wi.reasons.items() if r == "set on this page")
+    return int(np.sign(total))
+
+
+def whatif_note(f: str, reason: str, part: float, expected: int, direction: int, coef: float) -> str:
+    """Note shown next to one input of the what-if table: an input whose model coefficient runs against
+    its reviewed direction, or a linked context input whose association runs against the change the
+    reviewed directions of the inputs set would lead one to expect."""
+    if direction != 0 and np.sign(coef) != direction:
+        return "model coefficient has the opposite sign to the expected direction (correlated inputs)"
+    if reason.startswith("follows") and direction == 0 and part != 0 and expected != 0 and np.sign(part) != expected:
+        return ("linked input (context, not a service measure); its association with the score runs against "
+                "the expected direction of the inputs set")
+    return ""
+
+
+def page_whatif(data: Data, ward: int) -> None:
+    st.header(f"What-if: {ward_title(data, ward)}")
+    st.warning(ASSOCIATION_NOTE)
+    try:
+        final = load_final_model()
+    except M.FinalModelError as err:
+        st.error(f"The what-if page needs the final model: {err}")
+        return
+    row = data.wards.loc[ward]
+    st.caption(f"For reference: {OFFICIAL_LABEL} {row['wqs_2013']:.2f}; {OOF_LABEL} {row['pred_oof']:.2f} "
+               f"({INTERVAL_LABEL} {interval_text(row)}). Only the change is computed here; there is no new "
+               "score or rank.")
+    dictionary = data.dictionary
+    options = whatif_options(dictionary)
+    chosen = st.multiselect(
+        "Inputs to change (service and infrastructure measures only)", options, key="wi_features",
+        format_func=lambda f: f"{display_label(f, dictionary)} · {dictionary.at[f, 'domain']}",
+        help="Census composition, assets and demographics are context variables and cannot be changed here.")
+    x = data.X.loc[ward]
+    settings: dict[str, float] = {}
+    if chosen and st.button("Reset the sliders to this ward's values", key=f"wi_reset_{ward}"):
+        for f in chosen:
+            st.session_state.pop(f"wi_{ward}_{f}", None)
+        st.rerun()
+    for f in chosen:
+        values = to_display(f, data.X[f].to_numpy())
+        lo, hi, current = float(values.min()), float(values.max()), float(to_display(f, x[f]))
+        unit = display_unit(f, dictionary)
+        if unit.startswith("%"):
+            step, fmt = 0.1, "%.1f"
+        elif unit == "routes":
+            step, fmt = 1.0, "%.0f"
+        else:
+            step = 10.0 ** math.floor(math.log10((hi - lo) / 200.0))
+            fmt = f"%.{max(0, -int(math.floor(math.log10(step))))}f"
+        label = display_label(f, dictionary)
+        if unit.lower() not in label.lower():
+            label = f"{label} ({unit})"
+        new = st.slider(label, min_value=lo, max_value=hi, value=current,
+                        step=step, format=fmt, key=f"wi_{ward}_{f}",
+                        help=f"Range observed across the 198 wards: {fmt % lo} to {fmt % hi}. "
+                             f"This ward: {fmt % current}.")
+        # The slider moves on a grid that need not contain the ward's own value: anything within half a
+        # step of it (e.g. a slider moved and put back) counts as unchanged.
+        settings[f] = x[f] if abs(new - current) < step / 2 else from_display(f, new)
+    st.caption("Sliders are limited to the range observed across the 198 wards. Answers to one census question "
+               "keep this ward's total: when you set one, the answers you did not set are re-scaled in "
+               "proportion. Linked inputs follow (latrine subtotal; streetlights per 1,000 residents; "
+               "vehicles per tonne of waste).")
+
+    wi = apply_whatif(x, settings, data.X, dictionary)
+    for p in wi.problems:
+        st.error(p)
+    if wi.problems:
+        return
+    summary, split = whatif_change(final, wi)
+    c1, c2 = st.columns(2)
+    c1.metric("Change in predicted WQS", fmt_change(summary["change"]), border=True,
+              help="predict(modified inputs) minus predict(this ward's inputs), final ridge model. Exactly "
+                   "0 when nothing is changed.")
+    c2.metric(f"{float(final['bootstrap_level']):.0%} bootstrap range of the change",
+              f"{fmt_change(summary['lo'])} to {fmt_change(summary['hi'])}" if summary["change"] != 0
+              else "0.000 to 0.000",
+              border=True, help=f"From {len(final['bootstrap_coefs'])} ward-bootstrap refits of the final model at "
+                                "its fixed penalty.")
+    for n in wi.notes:
+        st.warning(n)
+    if split.empty:
+        st.caption("Nothing changed yet: choose inputs above and move their sliders.")
+        return
+    coef = pd.Series(np.ravel(final["pipeline"].named_steps["model"].coef_), index=list(final["features"]))
+    expected = expected_sign(wi, dictionary)
+    rows = []
+    for f in sorted(split.index, key=lambda f: (wi.reasons[f] != "set on this page", f not in options, f)):
+        rows.append({
+            "Input": display_label(f, dictionary),
+            "Unit": display_unit(f, dictionary),
+            "This ward": fmt_display(f, to_display(f, wi.x_orig[f]), dictionary),
+            "What-if": fmt_display(f, to_display(f, wi.x_mod[f]), dictionary),
+            "How it changed": wi.reasons[f],
+            "Associated change in predicted WQS": float(split[f]),
+            "Note": whatif_note(f, wi.reasons[f], float(split[f]), expected, int(dictionary.at[f, "direction"]),
+                                float(coef[f])),
+            "feature": f,
+        })
+    driver = split.abs().idxmax()
+    if wi.reasons[driver].startswith("follows") and np.sign(split[driver]) == np.sign(summary["change"]):
+        st.warning(f"Most of this change comes from the linked input \"{display_label(driver, dictionary)}\", "
+                   "not from the input you set: it reflects how correlated inputs move together in the data, not "
+                   "an expected effect of the change.")
+    st.dataframe(pd.DataFrame(rows), hide_index=True, key="whatif_table",
+                 column_order=["Input", "Unit", "This ward", "What-if", "Associated change in predicted WQS",
+                               "How it changed", "Note"],
+                 column_config={"Associated change in predicted WQS":
+                                st.column_config.NumberColumn(format="%+.4f")})
+    st.caption("The per-input amounts add up exactly to the change above (the final model is linear).")
+
+
+def page_compare(data: Data, ward: int) -> None:
+    st.header("Compare wards")
+    zone = data.wards.at[ward, "zone"]
+    peers = data.wards[(data.wards["zone"] == zone) & (data.wards.index != ward)].sort_values("rank_2013")
+    default = [ward] + ([int(peers.index[0])] if len(peers) else [])
+    chosen = st.multiselect("Wards (up to four)", list(data.wards.index), default=default, max_selections=4,
+                            key=f"compare_{ward}", format_func=lambda w: f"{w} · {data.wards.at[w, 'ward_name']}")
+    if not chosen:
+        st.caption("Choose at least one ward.")
+        return
+    st.plotly_chart(components_figure(data, chosen), key="compare_chart", config={"displaylogo": False})
+    t = data.wards
+    head = {
+        OFFICIAL_LABEL: [f"{t.at[w, 'wqs_2013']:.2f}" for w in chosen],
+        f"{RANK_LABEL} (tie-aware)": [rank_text(data, w) for w in chosen],
+        "Databook rank 2013": [databook_rank_text(data, w) for w in chosen],
+        "Zone": [t.at[w, "zone"] for w in chosen],
+        OOF_LABEL: [f"{t.at[w, 'pred_oof']:.2f}" for w in chosen],
+        f"{INTERVAL_LABEL} of the prediction": [interval_text(t.loc[w]) for w in chosen],
+        "Main material deficit (diagnostics)": [
+            "none identified" if data.deficits.at[w, "main_deficit_domain"] == NO_DEFICIT
+            else str(data.deficits.at[w, "main_deficit_domain"]) for w in chosen],
+    }
+    names = [f"{w} · {t.at[w, 'ward_name']}" for w in chosen]
+    rows = [{"Measure": k, "Unit": "", **dict(zip(names, v)), "City median": ""} for k, v in head.items()]
+    domains = ["Key indicators"] + list(dict.fromkeys(data.dictionary["domain"]))
+    domain = st.selectbox("Inputs to compare", domains, key="compare_domain")
+    feats = list(KEY_INDICATORS) if domain == "Key indicators" else \
+        list(data.dictionary.index[data.dictionary["domain"] == domain])
+    for f in feats:
+        rows.append({"Measure": display_label(f, data.dictionary), "Unit": display_unit(f, data.dictionary),
+                     **{n: fmt_display(f, to_display(f, data.X.at[w, f]), data.dictionary)
+                        for n, w in zip(names, chosen)},
+                     "City median": fmt_display(f, data.display_medians[f], data.dictionary)})
+    st.dataframe(pd.DataFrame(rows), hide_index=True, key="compare_table")
+    if any(int(t.at[w, "outer_zone"]) == 0 for w in chosen):
+        st.caption(core_caveat(data))
+    st.caption("Inputs in raw units (Census 2011 shares in % of households; BBMP inventories per resident of "
+               "2011). Differences between wards are descriptive.")
+
+
+def page_rankings(data: Data, ward: int) -> None:
+    st.header("Rankings: official WQS 2013")
+    zones = ["All zones", *sorted(data.wards["zone"].unique())]
+    zone = st.selectbox("Zone", zones, key="rank_zone")
+    t = data.wards.reset_index()
+    if zone != "All zones":
+        t = t[t["zone"] == zone]
+    t = t.sort_values(["rank_2013", "ward_no"])
+    ties = data.wards.groupby("wqs_2013")["ward_name"].transform("size") - 1
+    t["tied"] = t["ward_no"].map(ties)
+    st.caption("Ranked by the official Janaagraha WQS 2013 only. 'Rank 2013' is tie-aware: wards with the same "
+               "published two-decimal score share the best rank; the Databook's own rank breaks those ties. The "
+               "out-of-fold predictions are shown with their 80% intervals for context and are not ranked: the "
+               "intervals are wider than the gaps between most neighbouring ranks.")
+    if (t["outer_zone"] == 0).any():
+        wg = data.metrics["within_group"]["core"]
+        st.caption(f"Among the {wg['n']} core wards the predictions do not separate better from worse wards "
+                   f"(R² {wg['r2_around_group_mean']:.2f} around the core mean, Spearman {wg['spearman']:.2f}); "
+                   "do not compare core wards by their predictions.")
+    table = t[["rank_2013", "rank_2013_databook", "tied", "ward_no", "ward_name", "zone", "wqs_2013",
+               *COMPONENT_LABELS, "pred_oof", "pi80_lo", "pi80_hi"]].rename(columns={
+                   "rank_2013": "Rank 2013", "rank_2013_databook": "Databook rank 2013", "tied": "Tied with",
+                   "ward_no": "Ward", "ward_name": "Name",
+                   "zone": "Zone", "wqs_2013": OFFICIAL_LABEL, **COMPONENT_LABELS,
+                   "pred_oof": OOF_LABEL, "pi80_lo": "80% interval, low", "pi80_hi": "80% interval, high"})
+    fmt2 = st.column_config.NumberColumn(format="%.2f")
+    st.dataframe(table, hide_index=True, key="ranking_table",
+                 column_config={c: fmt2 for c in [OFFICIAL_LABEL, *COMPONENT_LABELS.values(), OOF_LABEL,
+                                                  "80% interval, low", "80% interval, high"]})
+    st.plotly_chart(ranking_figure(t), key="ranking_chart", config={"displaylogo": False})
+
+
+def page_about(data: Data, ward: int) -> None:
+    m = data.metrics
+    rc, lz, iv, bl = m["random_cv"], m["lozo"], m["intervals"], m["baselines"]
+    st.header("About this dashboard")
+    st.markdown(
+        "This dashboard shows the **official Janaagraha Ward Quality Score (WQS) 2013** of Bengaluru's 198 "
+        "BBMP wards (2009-2022 delimitation) next to what census and municipal data predict, how the "
+        "prediction breaks down by domain, and how it moves with the inputs. Every number is read from "
+        "the project's result files; nothing is re-estimated here.")
+    st.subheader("How well census data predict the score")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Cross-validated R²", f"{rc['r2_mean']:.2f}", border=True,
+              help=f"Pooled out-of-fold R², repeated 5-fold cross-validation, {rc['n_repeats']} repeats.")
+    c2.metric("RMSE (WQS points)", f"{rc['rmse']:.2f}", border=True)
+    c3.metric("Spearman rank correlation", f"{rc['spearman']:.2f}", border=True)
+    c4.metric("Leave-one-zone-out R²", f"{lz['r2_mean']:.2f}", border=True,
+              help="Each of the eight zones predicted by a model fitted on the other seven.")
+    st.markdown(
+        f"- Final model: **{m['final_model_label']}** on {m['n_features']} inputs, {m['n_wards']} wards; "
+        f"{m['final_model_declared']}.\n"
+        f"- R² {rc['r2_mean']:.2f} (95% CI {rc['r2_ci95'][0]:.2f} to {rc['r2_ci95'][1]:.2f}): the data account "
+        f"for about {rc['r2_mean']:.0%} of the variation of the official score between wards. Of the bottom "
+        f"20% of wards, "
+        f"{rc['bottom20_precision']:.0%} are predicted in the bottom 20%.\n"
+        f"- Simple baselines: population growth alone R² {bl['growth_ols']:.2f}; core or outer zone alone "
+        f"{bl['core_outer']:.2f}; the city mean {bl['null']:.2f}.\n"
+        f"- {iv['level']:.0%} prediction intervals ({iv['method']}) contained the official score in "
+        f"{iv['coverage']:.1%} of cases on average over the {rc['n_repeats']} repeats; the intervals shown in "
+        f"this dashboard, whose bounds are averaged over the repeats, contain it for "
+        f"{iv['coverage_shown_intervals']:.1%} of wards. Mean width {iv['mean_width']:.2f} WQS points. "
+        f"Coverage is uneven: {iv['conditional_coverage']['by_observed_quintile']['Q1_lowest']:.0%} for the 40 "
+        f"lowest-scoring and {iv['conditional_coverage']['by_observed_quintile']['Q5_highest']:.0%} for the 40 "
+        "highest-scoring wards.\n"
+        f"- The 95% CI above resamples wards and treats them as independent, so it is somewhat too narrow; "
+        f"resampling whole {plural(rc['r2_ci95_cluster']['unit'])} gives {rc['r2_ci95_cluster']['ci95'][0]:.2f} to "
+        f"{rc['r2_ci95_cluster']['ci95'][1]:.2f}. For leave-one-zone-out, resampling the "
+        f"{lz['r2_ci95_cluster']['n_clusters']} zones gives {lz['r2_ci95_cluster']['ci95'][0]:.2f} to "
+        f"{lz['r2_ci95_cluster']['ci95'][1]:.2f}.\n"
+        f"- Validation: {m['cv']}")
+    st.markdown("**All learners compared on the same folds** (R², random cross-validation)")
+    tests = m.get("tests_vs_final_model", {})
+    comp = pd.DataFrame([{
+        "Model": M.MODEL_LABELS.get(name, name) + (" (final)" if name == m["final_model"] else ""),
+        "R²": v["r2_mean"], "95% CI": f"{v['r2_ci95'][0]:.2f} to {v['r2_ci95'][1]:.2f}",
+        "Holm-adjusted p vs final": fmt_p(tests[name]["p_holm"]) if name in tests else "",
+    } for name, v in m["models_random_cv_r2"].items()])
+    st.dataframe(comp, hide_index=True, key="model_table",
+                 column_config={"R²": st.column_config.NumberColumn(format="%.3f")})
+    differ = [M.MODEL_LABELS.get(k, k) for k, v in tests.items() if v["p_holm"] < 0.05]
+    st.caption(f"The final model was chosen before this comparison. Paired corrected t-tests (Holm-adjusted): "
+               f"only {', '.join(differ) if differ else 'no model'} differ{'s' if len(differ) == 1 else ''} "
+               "from it at the 5% level. An earlier draft of this project reported a much higher accuracy; "
+               "that figure came from data leakage (synthetic copies of test wards in the training data) and is "
+               "withdrawn (see docs/LEAKAGE.md).")
+
+    st.subheader("Data sources and licences")
+    st.markdown(
+        "- **Target:** Janaagraha Centre for Citizenship and Democracy, *Ward Quality Score Databook 2013* "
+        "(survey 2012-13): overall score and five components, 0-10.\n"
+        "- **Household access, housing, assets:** Census of India 2011, Houselisting and Housing Census ward "
+        "tables (% of households); population: Census 2011 (via OpenCity, listed there as 'Other (Public Domain)'; see data/LICENCES.md).\n"
+        "- **Household count and workers:** MoHUA Smart Cities Mission, City Profile: Bengaluru "
+        "(data.gov.in, Government Open Data License - India).\n"
+        "- **Infrastructure:** BBMP and BMTC inventories via OpenCity (data.opencity.in; roads, streetlights, "
+        "parks, playgrounds, lakes, bus stops, schools, public goods; undated, after 2013; site terms apply "
+        "where no licence is stated).\n"
+        "- **Solid waste:** MoHUA Smart Cities Mission, Solid Waste Management: Bengaluru, 1 January 2019 "
+        "(data.gov.in, GODL-India).\n"
+        f"- **Map:** {MAP_ATTRIBUTION.split('. ')[0]}.\n"
+        "- **Zones and constituencies:** Wikipedia contributors, *List of wards in Bangalore (2009-2023)*, "
+        "revision 1355889024 (CC BY-SA 4.0), checked against the Databook.\n\n"
+        "Details, checksums and the columns that are excluded (and why) are in docs/DATA.md.")
+
+    wg = m["within_group"]
+    st.subheader("Limitations")
+    st.markdown(
+        "- **Associations, not causes.** The model links the score to census and municipal data across "
+        "wards; it cannot say what an intervention would change.\n"
+        f"- **About {rc['r2_mean']:.0%} of the variation is predicted.** Individual predictions are uncertain "
+        f"(80% intervals about {iv['mean_width']:.1f} points wide), so they are never ranked.\n"
+        f"- **No skill within the core.** Among the {wg['core']['n']} core wards the predictions do not separate "
+        f"better from worse wards (R² {wg['core']['r2_around_group_mean']:.2f} around the core mean, Spearman "
+        f"{wg['core']['spearman']:.2f}); among the {wg['outer']['n']} outer wards they do better (R² "
+        f"{wg['outer']['r2_around_group_mean']:.2f}). Most of the predictive signal is the step between the core "
+        "and the outer zones, and the core/outer split itself is uncertain for a few wards (see docs/DATA.md).\n"
+        "- **Timing.** The census inputs describe 2010-11 and the score 2012-13; the municipal inventories are "
+        "undated and post-date the survey, and the solid-waste tables date from 2019.\n"
+        "- **Boundaries.** Results apply to the 198 wards of 2009-2022, not to the later delimitations.\n"
+        "- **Ward averages.** Ward-level shares say nothing about individual households.\n"
+        "- **Not used:** caste and tribe population shares (not service measures), the 2025 water data "
+        "(post-date the target; corrupted join), an identifier-like hospital column, and mislabelled labour "
+        "columns. A sequence-modelling analysis was dropped because wards have no time order.")
+
+    st.subheader("Citation")
+    st.markdown(f"Accompanying paper: *{PAPER_TITLE}* (manuscript). Code, data and documentation: this "
+                "repository (README.md, docs/).")
+    sw = m.get("software", {})
+    st.caption("Generated by: " + m.get("generated_by", "") + ". Software: "
+               + ", ".join(f"{k} {v}" for k, v in sw.items()) + ".")
+
+
+PAGE_FUNCTIONS: dict[str, Callable[[Data, int], None]] = {
+    "Map": page_map, "Ward profile": page_profile, "Diagnostics": page_diagnostics, "What-if": page_whatif,
+    "Compare wards": page_compare, "Rankings": page_rankings, "About": page_about,
+}
+
+
+# --------------------------------------------------------------------------------------------------
+# App
+# --------------------------------------------------------------------------------------------------
+def main() -> None:
+    st.set_page_config(page_title=APP_TITLE, page_icon=":material/location_city:", layout="wide")
+    try:
+        data = load_data()
+    except (ArtefactError, FileNotFoundError, ValueError) as err:
+        st.title(APP_TITLE)
+        st.error(f"The dashboard cannot start: {err}")
+        st.stop()
+    with st.sidebar:
+        st.title(APP_TITLE)
+        ward = st.selectbox("Ward", list(data.wards.index), key="ward",
+                            format_func=lambda w: f"{w} · {data.wards.at[w, 'ward_name']} ({data.wards.at[w, 'zone']})")
+        page = st.radio("Page", PAGES, key="page")
+        rc = data.metrics["random_cv"]
+        st.caption(f"Official score: Janaagraha WQS 2013. Model: {data.metrics['final_model_label'].lower()}, "
+                   f"cross-validated R² {rc['r2_mean']:.2f} (95% CI {rc['r2_ci95'][0]:.2f} to "
+                   f"{rc['r2_ci95'][1]:.2f}). Associations, not causes.")
+    PAGE_FUNCTIONS[page](data, int(ward))
+
+
+if __name__ == "__main__":
+    main()

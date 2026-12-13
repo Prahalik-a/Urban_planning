@@ -1,0 +1,392 @@
+
+=== .venv/Scripts/python.exe scripts/01_build_dataset.py ===
+wards: 198 (removed 3 duplicate rows; target corrections: [{'ward_no': 1, 'project_value': 3.36, 'official_value': 3.63}])
+features: 105 -> data/processed/ward_features.csv (checked against the feature dictionary)
+zones: {'Bommanahalli': 16, 'Dasarahalli': 8, 'East': 44, 'Mahadevapura': 17, 'Rajarajeshwari': 14, 'South': 53, 'West': 35, 'Yelahanka': 11}
+--- done in 33 s
+
+=== .venv/Scripts/python.exe scripts/02_benchmark.py --recompute ===
+[    0.7 s] 198 wards, 105 features
+[   10.8 s] null       random  50 folds    10.0 s
+[   11.1 s] null       lozo     8 folds     0.3 s
+[   12.0 s] growth_ols random  50 folds     1.0 s
+[   12.3 s] growth_ols lozo     8 folds     0.2 s
+[   13.2 s] core_outer random  50 folds     1.0 s
+[   13.4 s] core_outer lozo     8 folds     0.2 s
+[   16.3 s] ridge      random  50 folds     2.9 s
+[   16.7 s] ridge      lozo     8 folds     0.4 s
+[   72.5 s] lasso      random  50 folds    55.8 s
+[  212.5 s] enet       random  50 folds   140.1 s
+[  228.5 s] pls        random  50 folds    16.0 s
+[ 1436.3 s] rf         random  50 folds  1207.8 s
+[ 2141.7 s] et         random  50 folds   705.4 s
+[ 2271.9 s] et         lozo     8 folds   130.2 s
+[ 2631.3 s] gbr        random  50 folds   359.4 s
+[ 2711.1 s] stack      random  50 folds    79.7 s
+[ 2722.6 s] avg        random  50 folds    11.5 s
+[ 2736.6 s] CV+ intervals (nested) ...
+[ 2747.4 s] final model ridge: random-CV R2 0.341 (SD 0.017, 95% CI 0.22-0.43); LOZO R2 0.333; CV+ 80% coverage 0.805, mean width 1.52
+     model scheme  r2_mean  r2_sd  r2_ci95_lo  r2_ci95_hi  rmse
+      null random   -0.008  0.006      -0.036      -0.007 0.717
+growth_ols random    0.275  0.006       0.144       0.382 0.608
+core_outer random    0.269  0.005       0.129       0.378 0.610
+     ridge random    0.341  0.017       0.221       0.429 0.580
+     lasso random    0.316  0.020       0.201       0.402 0.591
+      enet random    0.339  0.019       0.223       0.425 0.580
+       pls random    0.347  0.022       0.197       0.451 0.577
+        rf random    0.351  0.017       0.228       0.449 0.575
+        et random    0.354  0.015       0.233       0.450 0.574
+       gbr random    0.323  0.029       0.200       0.416 0.588
+     stack random    0.348  0.021       0.209       0.450 0.577
+       avg random    0.353  0.019       0.229       0.449 0.574
+      null   lozo   -0.105    NaN      -0.151      -0.088 0.750
+growth_ols   lozo    0.271    NaN       0.143       0.375 0.610
+core_outer   lozo    0.267    NaN       0.124       0.378 0.611
+     ridge   lozo    0.333    NaN       0.212       0.422 0.583
+        et   lozo    0.335    NaN       0.210       0.426 0.582
+--- done in 2769 s
+
+=== .venv/Scripts/python.exe scripts/03_leakage_demo.py ===
+[    0.7 s] 198 wards, 105 features
+[    0.8 s] 210 synthetic rows from 154 parent wards; median nearest-ward distance 8.955; near-copy threshold 0.440 x median
+D:\Documents\Building\bengaluru_ward_quality\new_ml_fixed\.venv\Lib\site-packages\numpy\lib\_nanfunctions_impl.py:1214: RuntimeWarning: Mean of empty slice
+  return np.nanmean(a, axis, out=out, keepdims=keepdims)
+D:\Documents\Building\bengaluru_ward_quality\new_ml_fixed\.venv\Lib\site-packages\numpy\lib\_nanfunctions_impl.py:1214: RuntimeWarning: Mean of empty slice
+  return np.nanmean(a, axis, out=out, keepdims=keepdims)
+D:\Documents\Building\bengaluru_ward_quality\new_ml_fixed\.venv\Lib\site-packages\numpy\lib\_nanfunctions_impl.py:1214: RuntimeWarning: Mean of empty slice
+  return np.nanmean(a, axis, out=out, keepdims=keepdims)
+D:\Documents\Building\bengaluru_ward_quality\new_ml_fixed\.venv\Lib\site-packages\numpy\lib\_nanfunctions_impl.py:1214: RuntimeWarning: Mean of empty slice
+  return np.nanmean(a, axis, out=out, keepdims=keepdims)
+[   93.6 s] hold-outs done: median test R2 et_draft earlier_design 0.687; et_draft in_fold 0.302; et_draft none 0.293; ridge earlier_design 0.392; ridge in_fold -0.561; ridge none 0.327
+[  191.9 s] CV done: pooled R2 et_draft earlier_design 0.697; et_draft in_fold 0.313; et_draft none 0.303; ridge earlier_design 0.325; ridge in_fold -0.464; ridge in_fold_grouped 0.330; ridge none 0.341
+[  193.7 s] selection: best-of-12 optimism mean +0.072
+[  205.7 s] wrote results/leakage_demo.json, leakage_demo_holdouts.csv, leakage_demo_cv_folds.csv, results/figures/leakage_demo.png
+--- done in 244 s
+
+=== .venv/Scripts/python.exe scripts/04_ablation.py --recompute ===
+[    0.3 s] 198 wards, 105 features, 50 folds, 33 variants
+[    5.8 s] ridge:all:standardised                        5.5 s
+[   13.9 s] et:all:standardised                           8.2 s
+[   14.3 s] null:all:none                                 0.4 s
+[   15.1 s] ridge:drop_household_water_access:standardised    0.8 s
+[   15.9 s] ridge:drop_household_sanitation_and_drainage:standardised    0.8 s
+[   16.8 s] ridge:drop_housing:standardised               0.8 s
+[   17.6 s] ridge:drop_household_composition:standardised    0.8 s
+[   18.4 s] ridge:drop_energy:standardised                0.8 s
+[   19.1 s] ridge:drop_assets:standardised                0.7 s
+[   20.0 s] ridge:drop_demographics:standardised          0.8 s
+[   21.0 s] ridge:drop_public_infrastructure:standardised    0.8 s
+[   21.8 s] ridge:drop_solid_waste:standardised           0.8 s
+[   22.8 s] ridge:only_household_water_access:standardised    1.0 s
+[   23.3 s] ridge:only_household_sanitation_and_drainage:standardised    0.5 s
+[   23.9 s] ridge:only_housing:standardised               0.6 s
+[   24.8 s] ridge:only_household_composition:standardised    0.5 s
+[   25.3 s] ridge:only_energy:standardised                0.6 s
+[   25.9 s] ridge:only_assets:standardised                0.5 s
+[   26.4 s] ridge:only_demographics:standardised          0.5 s
+[   27.0 s] ridge:only_public_infrastructure:standardised    0.6 s
+[   27.5 s] ridge:only_solid_waste:standardised           0.5 s
+[   28.4 s] ridge:all:raw                                 0.8 s
+[   43.6 s] ridge:all:pca_tuned                          15.2 s
+[   44.3 s] ridge:all:pca_var98                           0.7 s
+[   45.3 s] ridge:all:corr_filter                         1.0 s
+[   46.2 s] ridge:all:univariate                          0.9 s
+[   46.9 s] ridge:all:draft_selection                     0.7 s
+[   54.9 s] et:all:raw                                    8.0 s
+[  289.8 s] et:all:pca_tuned                            234.9 s
+[  296.7 s] et:all:pca_var98                              6.9 s
+[  304.0 s] et:all:corr_filter                            7.3 s
+[  312.0 s] et:all:univariate                             7.9 s
+[  319.3 s] et:all:draft_selection                        7.3 s
+[  328.4 s] wrote results/ablation.csv, results/ablation_folds.csv, results/ablation_filter_selection.csv, results/ablation.json, results/figures/ablation.png, docs/ABLATION.md
+                                               variant_id  n_inputs_median  r2_mean  delta_r2  delta_r2_ci95_lo  delta_r2_ci95_hi  p_holm
+                                   ridge:all:standardised          105.000    0.341       NaN               NaN               NaN     NaN
+                                      et:all:standardised          105.000    0.344       NaN               NaN               NaN     NaN
+                                            null:all:none          105.000   -0.008       NaN               NaN               NaN     NaN
+           ridge:drop_household_water_access:standardised           92.000    0.334    -0.007            -0.034             0.019   1.000
+ridge:drop_household_sanitation_and_drainage:standardised           88.000    0.305    -0.036            -0.068            -0.004   0.267
+                          ridge:drop_housing:standardised           91.000    0.345     0.004            -0.009             0.017   1.000
+            ridge:drop_household_composition:standardised           95.000    0.342     0.001            -0.011             0.013   1.000
+                           ridge:drop_energy:standardised           94.000    0.344     0.004            -0.007             0.014   1.000
+                           ridge:drop_assets:standardised           92.000    0.335    -0.005            -0.026             0.015   1.000
+                     ridge:drop_demographics:standardised           99.000    0.338    -0.003            -0.013             0.007   1.000
+            ridge:drop_public_infrastructure:standardised           89.000    0.349     0.008            -0.006             0.023   1.000
+                      ridge:drop_solid_waste:standardised          100.000    0.339    -0.001            -0.011             0.008   1.000
+           ridge:only_household_water_access:standardised           13.000    0.295    -0.045            -0.118             0.028   0.437
+ridge:only_household_sanitation_and_drainage:standardised           17.000    0.316    -0.025            -0.101             0.052   0.522
+                          ridge:only_housing:standardised           14.000    0.052    -0.289            -0.425            -0.153   0.001
+            ridge:only_household_composition:standardised           10.000    0.080    -0.261            -0.367            -0.155   0.000
+                           ridge:only_energy:standardised           11.000    0.032    -0.309            -0.430            -0.188   0.000
+                           ridge:only_assets:standardised           13.000    0.163    -0.178            -0.270            -0.085   0.002
+                     ridge:only_demographics:standardised            6.000    0.256    -0.085            -0.200             0.030   0.437
+            ridge:only_public_infrastructure:standardised           16.000    0.178    -0.162            -0.351             0.026   0.360
+                      ridge:only_solid_waste:standardised            5.000    0.176    -0.164            -0.265            -0.064   0.009
+                                            ridge:all:raw          105.000    0.368     0.027            -0.015             0.070   0.816
+                                      ridge:all:pca_tuned            5.000    0.360     0.020            -0.016             0.055   0.816
+                                      ridge:all:pca_var98           57.000    0.342     0.001            -0.002             0.004   0.923
+                                    ridge:all:corr_filter           83.000    0.314    -0.026            -0.047            -0.006   0.082
+                                     ridge:all:univariate           95.000    0.340    -0.001            -0.008             0.007   0.923
+                                ridge:all:draft_selection           76.000    0.314    -0.027            -0.052            -0.002   0.159
+                                               et:all:raw          105.000    0.344    -0.000            -0.000             0.000   1.000
+                                         et:all:pca_tuned            2.000    0.335    -0.009            -0.083             0.065   1.000
+                                         et:all:pca_var98           57.000    0.272    -0.072            -0.151             0.006   0.411
+                                       et:all:corr_filter           83.000    0.338    -0.006            -0.040             0.027   1.000
+                                        et:all:univariate           95.000    0.344    -0.000            -0.022             0.021   1.000
+                                   et:all:draft_selection           76.000    0.338    -0.006            -0.045             0.033   1.000
+--- done in 336 s
+
+=== .venv/Scripts/python.exe scripts/05_train_final_model.py ===
+final model: ridge, alpha = 731.82, 105 features, 198 wards
+in-sample R2 (not a performance estimate) = 0.452; cross-validated R2 (metrics.json) = 0.341
+coefficients disagreeing with the dictionary direction: 5 of 41 directional features
+example CV+ 80% interval, ward 1: 3.87 [3.10, 4.65]
+wrote models/final_model.joblib, models/model_card.json, results/final_model_coefficients.csv
+--- done in 11 s
+
+=== .venv/Scripts/python.exe scripts/06_ward_diagnostics.py ===
+52 of 198 wards have >= 1 material deficit (26%)
+main deficit domain: {'Household water access': 18, 'Household sanitation and drainage': 34, 'Energy': 0, 'Public infrastructure': 0, 'Solid waste': 0, 'No material deficit identified': 146}
+wards per material domain: {'Household water access': 39, 'Household sanitation and drainage': 38, 'Energy': 1, 'Public infrastructure': 0, 'Solid waste': 0}
+most frequent indicators: lat_flush_sewer (37), drain_closed (36), lat_pit_slab (36), water_tap_treated (36), drain_open (35)
+ward 168 (best_official_wqs, WQS 6.23, rank 1): No material deficit identified
+ward 6 (worst_official_wqs, WQS 2.36, rank 198): Material deficits (out-of-fold contribution to the predicted score): Household sanitation and drainage (-0.33 WQS points), Household water access (-0.24 WQS points). Indicators associated with a lower predicted score; examine in a field audit: Waste water with no drainage: 15.00% of households (city median 1.05%); Pit latrine with slab or ventilated improved pit: 51.50% of households (city median 0.45%); Flush latrine connected to the piped sewer: 32.30% of households (city median 93.85%) (+13 more).
+cross-check vs 02: max |diff| 8.9e-16
+wrote results/ward_diagnostics.csv, results/ward_deficits.csv, results/ward_diagnostics_summary.json
+--- done in 8 s
+
+=== .venv/Scripts/python.exe tools/predict_from_inputs.py --write-templates ===
+wrote templates/input_template_raw.csv
+wrote templates/input_template_features.csv
+--- done in 6 s
+
+=== .venv/Scripts/python.exe tests/test_dictionary.py --refresh ===
+wrote docs\feature_correlations.csv and the checksum block of docs\DATA.md
+--- done in 6 s
+
+=== .venv/Scripts/python.exe tests/test_reproducibility.py --refresh ===
+refreshed README.md
+refreshed docs\MODEL_CARD.md
+--- done in 5 s
+
+=== .venv/Scripts/python.exe -m pytest -q ===
+..............................................................F......... [ 19%]
+........................................................................ [ 39%]
+........................................................................ [ 58%]
+........................................................................ [ 78%]
+...............................................F.......F..F............. [ 97%]
+......F.                                                                 [100%]
+================================== FAILURES ===================================
+_________________ test_leakage_doc_quotes_the_current_results _________________
+
+leakage_demo = {'a_holdouts': {'conditions': {'earlier_design': 'Earlier design: synthetic rows from all wards, made before the split...rees, gives E3's seed-42 test R^2 exactly (0.823387 with augmentation before the split, 0.369281 without).", ...}, ...}
+
+    def test_leakage_doc_quotes_the_current_results(leakage_demo):
+        """docs/LEAKAGE.md quotes results/leakage_demo.json: every quoted phrase must match the JSON, and every
+        decimal number on the page must come from such a phrase or be a documented literal (review VA-2: hand-
+        typed numbers drifted from the JSON, and only seven of them were checked)."""
+        doc = (ROOT / "docs" / "LEAKAGE.md").read_text(encoding="utf-8")
+        flat = re.sub(r"\s+", " ", doc)
+        claims = leakage_doc_claims(leakage_demo)
+        missing = [c for c in claims if re.sub(r"\s+", " ", c) not in flat]
+>       assert not missing, "docs/LEAKAGE.md does not quote the current results (update the page):\n" + "\n".join(missing)
+E       AssertionError: docs/LEAKAGE.md does not quote the current results (update the page):
+E         | Extra trees (draft): median (IQR) | **0.69** (0.62 to 0.74) | 0.30 (0.18 to 0.41) | 0.29 (0.16 to 0.41) |
+E         | Extra trees: the draft's own split (seed 42) | **0.822** | 0.405 | 0.375 |
+E         by a median of +0.009 (higher in 57% of the hold-outs, Wilcoxon p = 0.0095)
+E         | Extra trees (draft) | 0.303 | 0.313 (+0.010; Holm p = 1) | **0.697** (+0.394; Holm p < 0.001) |
+E         (Spearman ρ = 0.36, p = 0.0003)
+E         R² 0.80 on those related rows and 0.28 on the 12 unrelated real wards
+E         from -0.49 to 0.61 over the 100 hold-outs
+E         Only 4% of hold-outs reach
+E         **+0.072 above the same model's honest repeated-CV value**, and higher in 82% of the splits
+E         PLS 13 times, extra trees 8, population-growth OLS 7, the stack 8, random forest 5, and ridge only once
+E         gives +0.010 R² in cross-validation (not significant)
+E         it gives a median +0.009 (Wilcoxon p = 0.0095)
+E         | 0.687 / 0.302 / 0.293 | 0.691 / 0.331 / 0.305 |
+E         | 0.697 / 0.313 / 0.303 | 0.713 / 0.319 / 0.309 |
+E         | +0.072 (12 models, 50 CV folds) | +0.066 (11 models, 200 random splits) |
+E         (0.302 against 0.331)
+E       assert not ['| Extra trees (draft): median (IQR) | **0.69** (0.62 to 0.74) | 0.30 (0.18 to 0.41) | 0.29 (0.16 to 0.41) |', "| Ext...1) |', '(Spearman ρ = 0.36, p = 0.0003)', 'R² 0.80 on those related rows and 0.28 on the 12 unrelated real wards', ...]
+
+tests\test_augmentation.py:486: AssertionError
+_________________ test_no_absolute_paths_in_repository_files __________________
+
+    def test_no_absolute_paths_in_repository_files():
+        offenders = []
+        root_text = str(ROOT)
+        for p in _repository_files(TEXT_SUFFIXES):
+            text = p.read_text(encoding="utf-8", errors="replace")
+            for i, line in enumerate(text.splitlines(), 1):
+                hits = [m.group(0) for pat in ABSOLUTE_PATH_PATTERNS for m in pat.finditer(line)]
+                if root_text in line:
+                    hits.append("<this checkout's location>")
+                offenders += [f"{p.relative_to(ROOT)}:{i}: {h}" for h in hits]
+>       assert not offenders, "absolute paths found (use paths relative to the repository root):\n" + "\n".join(offenders)
+E       AssertionError: absolute paths found (use paths relative to the repository root):
+E         logs\setup.txt:7: C:\U
+E         logs\setup.txt:19: D:\D
+E         logs\setup.txt:20: D:\D
+E         logs\setup.txt:20: <this checkout's location>
+E       assert not ['logs\\setup.txt:7: C:\\U', 'logs\\setup.txt:19: D:\\D', 'logs\\setup.txt:20: D:\\D', "logs\\setup.txt:20: <this checkout's location>"]
+
+tests\test_reproducibility.py:491: AssertionError
+_________________ test_readme_numbers_equal_the_result_files __________________
+
+    def test_readme_numbers_equal_the_result_files():
+        text = _norm(README.read_text(encoding="utf-8"))
+        missing = [c for c in readme_claims() if _norm(c) not in text]
+>       assert not missing, "README.md does not state these numbers from the result files (update the text):\n" \
+            + "\n".join(missing)
+E       AssertionError: README.md does not state these numbers from the result files (update the text):
+E         is 0.35 (extra trees), against 0.34 for ridge regression
+E         +0.072
+E         Python 3.13.11
+E       assert not ['is 0.35 (extra trees), against 0.34 for ridge regression', '+0.072', 'Python 3.13.11']
+
+tests\test_reproducibility.py:577: AssertionError
+______________ test_every_number_in_the_prose_is_traced[README] _______________
+
+path = WindowsPath('D:/Documents/Building/bengaluru_ward_quality/new_ml_fixed/README.md')
+claims = <function readme_claims at 0x00000169F589CC20>
+
+    @pytest.mark.parametrize("path, claims", [(README, readme_claims), (MODEL_CARD_MD, model_card_claims)],
+                             ids=["README", "MODEL_CARD"])
+    def test_every_number_in_the_prose_is_traced(path, claims):
+        """A decimal number outside the generated blocks must come from a claim or be an allowed literal."""
+        traced = set().union(*(_tokens(c) for c in claims())) | ALLOWED_LITERALS[path.name]
+        untraced = sorted(_tokens(_prose(path.read_text(encoding="utf-8"))) - traced)
+>       assert not untraced, f"{path.name} states numbers without a source (add a claim or remove them): {untraced}"
+E       AssertionError: README.md states numbers without a source (add a claim or remove them): ['0.071', '0.36', '3.13.9']
+E       assert not ['0.071', '0.36', '3.13.9']
+
+tests\test_reproducibility.py:599: AssertionError
+____________ test_lock_file_pins_every_package_of_the_environment _____________
+
+    def test_lock_file_pins_every_package_of_the_environment():
+        assert LOCK.exists(), f"requirements-lock.txt missing: run {LOCK_CMD}"
+        lock = _pins(LOCK)
+        for path in REQUIREMENTS:
+            for pkg, pinned in _pins(path).items():
+                from packaging.utils import canonicalize_name
+                assert lock.get(canonicalize_name(pkg)) == pinned, f"{pkg} {pinned} ({path.name}) is not in the lock"
+        expected = dependency_closure(_pins(REQUIREMENTS[0]))
+>       assert lock == expected, f"requirements-lock.txt is not the dependency closure of requirements.txt: run {LOCK_CMD}"
+E       AssertionError: requirements-lock.txt is not the dependency closure of requirements.txt: run python tests/test_reproducibility.py --write-lock
+E       assert {'altair': '5... '5.5.1', ...} == {'altair': '5... '5.5.1', ...}
+E         
+E         Omitting 53 identical items, use -vv to show
+E         Right contains 3 more items:
+E         {'colorama': '0.4.6', 'pydeck': '0.9.4', 'watchdog': '6.0.0'}
+E         Use -v to get more diff
+
+tests\test_reproducibility.py:826: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_augmentation.py::test_leakage_doc_quotes_the_current_results
+FAILED tests/test_reproducibility.py::test_no_absolute_paths_in_repository_files
+FAILED tests/test_reproducibility.py::test_readme_numbers_equal_the_result_files
+FAILED tests/test_reproducibility.py::test_every_number_in_the_prose_is_traced[README]
+FAILED tests/test_reproducibility.py::test_lock_file_pins_every_package_of_the_environment
+5 failed, 363 passed in 290.68s (0:04:50)
+
+=== second pytest run (after setup.txt fix, same recomputed results) ===
+..............................................................F......... [ 19%]
+........................................................................ [ 39%]
+........................................................................ [ 58%]
+........................................................................ [ 78%]
+.......................................................F..F............. [ 97%]
+......F.                                                                 [100%]
+================================== FAILURES ===================================
+_________________ test_leakage_doc_quotes_the_current_results _________________
+
+leakage_demo = {'a_holdouts': {'conditions': {'earlier_design': 'Earlier design: synthetic rows from all wards, made before the split...rees, gives E3's seed-42 test R^2 exactly (0.823387 with augmentation before the split, 0.369281 without).", ...}, ...}
+
+    def test_leakage_doc_quotes_the_current_results(leakage_demo):
+        """docs/LEAKAGE.md quotes results/leakage_demo.json: every quoted phrase must match the JSON, and every
+        decimal number on the page must come from such a phrase or be a documented literal (review VA-2: hand-
+        typed numbers drifted from the JSON, and only seven of them were checked)."""
+        doc = (ROOT / "docs" / "LEAKAGE.md").read_text(encoding="utf-8")
+        flat = re.sub(r"\s+", " ", doc)
+        claims = leakage_doc_claims(leakage_demo)
+        missing = [c for c in claims if re.sub(r"\s+", " ", c) not in flat]
+>       assert not missing, "docs/LEAKAGE.md does not quote the current results (update the page):\n" + "\n".join(missing)
+E       AssertionError: docs/LEAKAGE.md does not quote the current results (update the page):
+E         | Extra trees (draft): median (IQR) | **0.69** (0.62 to 0.74) | 0.30 (0.18 to 0.41) | 0.29 (0.16 to 0.41) |
+E         | Extra trees: the draft's own split (seed 42) | **0.822** | 0.405 | 0.375 |
+E         by a median of +0.009 (higher in 57% of the hold-outs, Wilcoxon p = 0.0095)
+E         | Extra trees (draft) | 0.303 | 0.313 (+0.010; Holm p = 1) | **0.697** (+0.394; Holm p < 0.001) |
+E         (Spearman ρ = 0.36, p = 0.0003)
+E         R² 0.80 on those related rows and 0.28 on the 12 unrelated real wards
+E         from -0.49 to 0.61 over the 100 hold-outs
+E         Only 4% of hold-outs reach
+E         **+0.072 above the same model's honest repeated-CV value**, and higher in 82% of the splits
+E         PLS 13 times, extra trees 8, population-growth OLS 7, the stack 8, random forest 5, and ridge only once
+E         gives +0.010 R² in cross-validation (not significant)
+E         it gives a median +0.009 (Wilcoxon p = 0.0095)
+E         | 0.687 / 0.302 / 0.293 | 0.691 / 0.331 / 0.305 |
+E         | 0.697 / 0.313 / 0.303 | 0.713 / 0.319 / 0.309 |
+E         | +0.072 (12 models, 50 CV folds) | +0.066 (11 models, 200 random splits) |
+E         (0.302 against 0.331)
+E       assert not ['| Extra trees (draft): median (IQR) | **0.69** (0.62 to 0.74) | 0.30 (0.18 to 0.41) | 0.29 (0.16 to 0.41) |', "| Ext...1) |', '(Spearman ρ = 0.36, p = 0.0003)', 'R² 0.80 on those related rows and 0.28 on the 12 unrelated real wards', ...]
+
+tests\test_augmentation.py:486: AssertionError
+_________________ test_readme_numbers_equal_the_result_files __________________
+
+    def test_readme_numbers_equal_the_result_files():
+        text = _norm(README.read_text(encoding="utf-8"))
+        missing = [c for c in readme_claims() if _norm(c) not in text]
+>       assert not missing, "README.md does not state these numbers from the result files (update the text):\n" \
+            + "\n".join(missing)
+E       AssertionError: README.md does not state these numbers from the result files (update the text):
+E         is 0.35 (extra trees), against 0.34 for ridge regression
+E         +0.072
+E         Python 3.13.11
+E       assert not ['is 0.35 (extra trees), against 0.34 for ridge regression', '+0.072', 'Python 3.13.11']
+
+tests\test_reproducibility.py:577: AssertionError
+______________ test_every_number_in_the_prose_is_traced[README] _______________
+
+path = WindowsPath('D:/Documents/Building/bengaluru_ward_quality/new_ml_fixed/README.md')
+claims = <function readme_claims at 0x00000198A10007C0>
+
+    @pytest.mark.parametrize("path, claims", [(README, readme_claims), (MODEL_CARD_MD, model_card_claims)],
+                             ids=["README", "MODEL_CARD"])
+    def test_every_number_in_the_prose_is_traced(path, claims):
+        """A decimal number outside the generated blocks must come from a claim or be an allowed literal."""
+        traced = set().union(*(_tokens(c) for c in claims())) | ALLOWED_LITERALS[path.name]
+        untraced = sorted(_tokens(_prose(path.read_text(encoding="utf-8"))) - traced)
+>       assert not untraced, f"{path.name} states numbers without a source (add a claim or remove them): {untraced}"
+E       AssertionError: README.md states numbers without a source (add a claim or remove them): ['0.071', '0.36', '3.13.9']
+E       assert not ['0.071', '0.36', '3.13.9']
+
+tests\test_reproducibility.py:599: AssertionError
+____________ test_lock_file_pins_every_package_of_the_environment _____________
+
+    def test_lock_file_pins_every_package_of_the_environment():
+        assert LOCK.exists(), f"requirements-lock.txt missing: run {LOCK_CMD}"
+        lock = _pins(LOCK)
+        for path in REQUIREMENTS:
+            for pkg, pinned in _pins(path).items():
+                from packaging.utils import canonicalize_name
+                assert lock.get(canonicalize_name(pkg)) == pinned, f"{pkg} {pinned} ({path.name}) is not in the lock"
+        expected = dependency_closure(_pins(REQUIREMENTS[0]))
+>       assert lock == expected, f"requirements-lock.txt is not the dependency closure of requirements.txt: run {LOCK_CMD}"
+E       AssertionError: requirements-lock.txt is not the dependency closure of requirements.txt: run python tests/test_reproducibility.py --write-lock
+E       assert {'altair': '5... '5.5.1', ...} == {'altair': '5... '5.5.1', ...}
+E         
+E         Omitting 53 identical items, use -vv to show
+E         Right contains 3 more items:
+E         {'colorama': '0.4.6', 'pydeck': '0.9.4', 'watchdog': '6.0.0'}
+E         Use -v to get more diff
+
+tests\test_reproducibility.py:826: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_augmentation.py::test_leakage_doc_quotes_the_current_results
+FAILED tests/test_reproducibility.py::test_readme_numbers_equal_the_result_files
+FAILED tests/test_reproducibility.py::test_every_number_in_the_prose_is_traced[README]
+FAILED tests/test_reproducibility.py::test_lock_file_pins_every_package_of_the_environment
+4 failed, 364 passed in 191.57s (0:03:11)
+PYTEST_EXIT=1
+
+=== pytest after doc/lock update (2026-12-13) ===
+368 passed in 287.05s
+

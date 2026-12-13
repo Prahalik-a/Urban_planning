@@ -1,0 +1,315 @@
+{
+  "source": "data/raw/cleaned_dataset.csv",
+  "duplicates": {
+    "rows_in_file": 201,
+    "rows_after_dedup": 198,
+    "duplicated_wards": [
+      {
+        "ward_no": 14,
+        "rows": 2,
+        "differing_columns": [
+          "water_consumption_data_july_2025_0.csv_number of connections",
+          "water_consumption_data_july_2025_0.csv_consumption in ml"
+        ],
+        "differing_values": {
+          "water_consumption_data_july_2025_0.csv_number of connections": [
+            8777.0,
+            1556.0
+          ],
+          "water_consumption_data_july_2025_0.csv_consumption in ml": [
+            226.23,
+            38.3
+          ]
+        }
+      },
+      {
+        "ward_no": 153,
+        "rows": 2,
+        "differing_columns": [
+          "water_consumption_data_july_2025_0.csv_number of connections",
+          "water_consumption_data_july_2025_0.csv_consumption in ml"
+        ],
+        "differing_values": {
+          "water_consumption_data_july_2025_0.csv_number of connections": [
+            340.0,
+            3643.0
+          ],
+          "water_consumption_data_july_2025_0.csv_consumption in ml": [
+            8.04,
+            166.24
+          ]
+        }
+      },
+      {
+        "ward_no": 191,
+        "rows": 2,
+        "differing_columns": [
+          "water_consumption_data_july_2025_0.csv_number of connections",
+          "water_consumption_data_july_2025_0.csv_consumption in ml"
+        ],
+        "differing_values": {
+          "water_consumption_data_july_2025_0.csv_number of connections": [
+            3845.0,
+            953.0
+          ],
+          "water_consumption_data_july_2025_0.csv_consumption in ml": [
+            156.29,
+            36.54
+          ]
+        }
+      }
+    ],
+    "rows_removed": 3,
+    "rule": "first row kept; duplicates are identical in every column used by the features (they differ only in the excluded BWSSB 2025 water columns)"
+  },
+  "census_worker_check": {
+    "workers_plus_unemployed_equals_population": 198,
+    "labour_force_equals_population": 198,
+    "worker_ratio_range": [
+      0.3392,
+      0.5977
+    ],
+    "conclusion": "'no. of employed persons' = census workers; 'unemployed' = non-workers; 'labour force' = population. Only worker_ratio is used."
+  },
+  "target": {
+    "source": "data/reference/wqs2013_databook_categories.csv",
+    "column": "wqs_2013",
+    "corrections": [
+      {
+        "ward_no": 1,
+        "project_value": 3.36,
+        "official_value": 3.63
+      }
+    ],
+    "wards_agreeing_with_project_file": 197,
+    "note": "Ward 1 carried 3.36 (digit transposition); the Databook gives 3.63, the mean of its five component scores."
+  },
+  "ward_names": {
+    "check": "boundary-layer name vs Databook or ward-list name, normalised difflib ratio >= 0.8",
+    "wards_passing": 198,
+    "lowest_similarity": {
+      "ward_no": 102,
+      "ratio": 0.839
+    }
+  },
+  "constituencies": {
+    "source": "data/reference/ward_zone_lookup.csv (ward list), corrected as listed",
+    "n_constituencies": 28,
+    "corrections": [
+      {
+        "ward_no": 191,
+        "ward_list": "Bangalore South",
+        "corrected": "Anekal",
+        "source": "Janaagraha WQS Databook 2013 (executive summary: Anekal comprises only one ward, Singasandra, within BBMP limits; bottom-ten table: ward 191 in Anekal) and the 2020 delimitation note. The ward list gives Bangalore South and the DataMeet boundary layer Bommanahalli (AC 175)."
+      }
+    ],
+    "disagreements_with_boundary_layer": {
+      "54": "ward list: Mahadevapura (kept; public ward profiles name the Mahadevapura legislator); boundary layer: K.R. Puram",
+      "191": "corrected to Anekal (Databook); boundary layer: Bommanahalli"
+    },
+    "used_by_models": "none (shown in the dashboard; clusters of the constituency bootstrap check)"
+  },
+  "zones": {
+    "source": "data/reference/ward_zone_lookup.csv",
+    "wards_with_zone": 198,
+    "counts": {
+      "Bommanahalli": 16,
+      "Dasarahalli": 8,
+      "East": 44,
+      "Mahadevapura": 17,
+      "Rajarajeshwari": 14,
+      "South": 53,
+      "West": 35,
+      "Yelahanka": 11
+    },
+    "outer_zones": [
+      "Bommanahalli",
+      "Dasarahalli",
+      "Mahadevapura",
+      "Rajarajeshwari",
+      "Yelahanka"
+    ]
+  },
+  "rank_2013": {
+    "method": "tie-aware 'min' rank of the official WQS 2013, 1 = best",
+    "wards_differing_from_databook_rank_column": 61,
+    "note": "every difference is inside a group of tied two-decimal scores: the Databook's published rank (rank_2013_databook) breaks ties, the tie-aware rank (rank_2013) keeps them"
+  },
+  "columns": {
+    "in_file": 143,
+    "used_by_features": 102,
+    "excluded": [
+      {
+        "column": "bbmp hospital list.csv_area covered",
+        "reason": "Identifier-like fill value, not a measurement: 118 in most wards, the other values track the ward number (Spearman ~0.98)."
+      },
+      {
+        "column": "population census .csv_sc population",
+        "reason": "Scheduled Caste population: excluded from all models and explanations (ethics; caste composition is not a service measure)."
+      },
+      {
+        "column": "population census .csv_sc male",
+        "reason": "Scheduled Caste population (sex split): excluded (ethics)."
+      },
+      {
+        "column": "population census .csv_sc female",
+        "reason": "Scheduled Caste population (sex split): excluded (ethics)."
+      },
+      {
+        "column": "population census .csv_st population",
+        "reason": "Scheduled Tribe population: excluded from all models and explanations (ethics; tribe composition is not a service measure)."
+      },
+      {
+        "column": "population census .csv_st male",
+        "reason": "Scheduled Tribe population (sex split): excluded (ethics)."
+      },
+      {
+        "column": "population census .csv_st female",
+        "reason": "Scheduled Tribe population (sex split): excluded (ethics)."
+      },
+      {
+        "column": "survey in house.csv_hh condition - total",
+        "reason": "Constant (100%)."
+      },
+      {
+        "column": "survey in house.csv_hh residence - total",
+        "reason": "Near-constant total of the 'hh residence' block (95-100%)."
+      },
+      {
+        "column": "survey in house.csv_hh residence - good",
+        "reason": "Near-duplicate of 'hh condition - good' (r > 0.99)."
+      },
+      {
+        "column": "survey in house.csv_hh residence - livable",
+        "reason": "Near-duplicate of 'hh condition - livable' (r > 0.99)."
+      },
+      {
+        "column": "survey in house.csv_hh residence - dilapidated",
+        "reason": "Near-duplicate of 'hh condition - dilapidated' (r > 0.99)."
+      },
+      {
+        "column": "survey in house.csv_hh residence-cum-other-use good",
+        "reason": "Sub-split of the residence-cum-other-use total (the total is used)."
+      },
+      {
+        "column": "survey in house.csv_hh residence-cum-other-use livable",
+        "reason": "Sub-split of the residence-cum-other-use total (the total is used)."
+      },
+      {
+        "column": "survey in house.csv_hh residence-cum-other-use dilapidated",
+        "reason": "Sub-split of the residence-cum-other-use total (the total is used)."
+      },
+      {
+        "column": "survey in house.csv_married couple - 1",
+        "reason": "Reference category of the married-couples question (shares sum to 100%)."
+      },
+      {
+        "column": "survey in house.csv_married couple - 4",
+        "reason": "Rare category (mean 0.2% of households)."
+      },
+      {
+        "column": "survey in house.csv_married couple - 5+",
+        "reason": "Rare category (mean < 0.1% of households)."
+      },
+      {
+        "column": "survey in house.csv_lighting - other oil",
+        "reason": "Rare residual category (mean < 0.1% of households)."
+      },
+      {
+        "column": "survey in house.csv_lighting - any other",
+        "reason": "Rare residual category (mean < 0.1% of households)."
+      },
+      {
+        "column": "survey in house.csv_number of households not having latrine facility within the premises",
+        "reason": "Exact complement (100 - latrine within premises)."
+      },
+      {
+        "column": "survey in house.csv_type of cooking fuel - cowdung cake",
+        "reason": "Rare category (mean < 0.1% of households)."
+      },
+      {
+        "column": "survey in house.csv_type of cooking fuel - coal,lignite,charcoal",
+        "reason": "Rare category (mean < 0.1% of households)."
+      },
+      {
+        "column": "survey in house.csv_type of cooking fuel - any other",
+        "reason": "Rare residual category (mean < 0.1% of households)."
+      },
+      {
+        "column": "survey in house.csv_kitchen facility total",
+        "reason": "Constant (100%)."
+      },
+      {
+        "column": "survey in house.csv_kitchen facility  - cooking inside house",
+        "reason": "Sum of 'inside - has kitchen' and 'inside - does not have kitchen' (both used)."
+      },
+      {
+        "column": "survey in house.csv_kitchen facility  - cooking outside house: has kitchen",
+        "reason": "Sub-split of 'cooking outside house' (used)."
+      },
+      {
+        "column": "survey in house.csv_kitchen facility  - cooking outside house: does not have kitchen",
+        "reason": "Sub-split of 'cooking outside house' (used)."
+      },
+      {
+        "column": "survey in house.csv_kitchen facility  - cooking outside house: no cooking",
+        "reason": "Identical to 'type of cooking fuel - no cooking' (used)."
+      },
+      {
+        "column": "survey in house.csv_type of structure of census house - serviceable",
+        "reason": "Sub-split of 'total temporary' (temporary = serviceable + non-serviceable; total and non-serviceable are used)."
+      },
+      {
+        "column": "survey in house.csv_type of structure of census house - unclassifiable",
+        "reason": "Rare residual category (mean 0.3% of households)."
+      },
+      {
+        "column": "unemployment_rate_bengaluru_ason_01-03-2011_1.csv_no. of unemployed persons (seeking or available for work)",
+        "reason": "Mislabelled: counts all census non-workers (workers + this column = population in every ward), not unemployed people. Only worker_ratio = workers / population is used."
+      },
+      {
+        "column": "unemployment_rate_bengaluru_ason_01-03-2011_1.csv_total labour force in the city (age 15-59) [employed + unemployed persons)",
+        "reason": "Mislabelled: identical to the total population in every ward."
+      },
+      {
+        "column": "ward-wise public goods.csv_population (2011)",
+        "reason": "Exact duplicate of the census population column."
+      },
+      {
+        "column": "ward-wise public goods.csv_households # (census 2011)",
+        "reason": "Exact duplicate of the census household count."
+      },
+      {
+        "column": "ward-wise public goods.csv_govt schools #",
+        "reason": "Exact duplicate of 'number of schools by ward.csv_govt schools #'."
+      },
+      {
+        "column": "waste_collection_vehicle_data_bengaluru_ason_01-01-2019.csv_collection vehicle details-frequency of trips /day",
+        "reason": "Constant (2 trips per day in every ward)."
+      },
+      {
+        "column": "water_consumption_data_july_2025_0.csv_number of connections",
+        "reason": "BWSSB July 2025: measured 12 years after the 2013 target, and the duplicated ward rows disagree 4-11-fold (join error)."
+      },
+      {
+        "column": "water_consumption_data_july_2025_0.csv_consumption in ml",
+        "reason": "BWSSB July 2025: measured 12 years after the 2013 target, and the duplicated ward rows disagree 4-11-fold (join error)."
+      },
+      {
+        "column": "score",
+        "reason": "Project copy of the target; replaced by the official Databook WQS 2013 (ward 1 carried 3.36 instead of 3.63)."
+      }
+    ],
+    "hospital_area_covered": {
+      "fill_value": 118.0,
+      "wards_with_fill_value": 157,
+      "spearman_other_values_vs_ward_no": 0.976
+    }
+  },
+  "n_wards": 198,
+  "features": {
+    "n_features": 105,
+    "n_wards": 198,
+    "checked_against": "data/reference/feature_dictionary.csv (required)"
+  }
+}

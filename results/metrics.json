@@ -1,0 +1,300 @@
+{
+  "final_model": "ridge",
+  "final_model_label": "Ridge regression",
+  "final_model_declared": "chosen before this benchmark, for its exact explanations, on the basis of the paper's earlier benchmark of the same wards (where it was not the most accurate learner); not selected on these results",
+  "n_wards": 198,
+  "n_features": 105,
+  "target": "Official Janaagraha Ward Quality Score 2013 (Databook), 0-10 scale",
+  "cv": "repeated 5-fold x 10 (seed 2026); hyper-parameters tuned inside every training fold (nested); no augmentation. Spatial: leave-one-zone-out (8 BBMP zones).",
+  "random_cv": {
+    "n_repeats": 10,
+    "r2_mean": 0.340795,
+    "r2_sd": 0.01697,
+    "r2_ci95": [
+      0.221259,
+      0.428504
+    ],
+    "rmse": 0.579672,
+    "rmse_sd": 0.007438,
+    "mae": 0.449382,
+    "mae_sd": 0.005951,
+    "spearman": 0.489994,
+    "spearman_sd": 0.018281,
+    "bottom20_precision": 0.6475,
+    "bottom20_precision_sd": 0.024861,
+    "r2_ci95_cluster": {
+      "unit": "assembly constituency",
+      "n_clusters": 28,
+      "n_boot": 2000,
+      "ci95": [
+        0.15426,
+        0.451297
+      ]
+    }
+  },
+  "lozo": {
+    "n_repeats": 1,
+    "r2_mean": 0.333398,
+    "r2_sd": null,
+    "r2_ci95": [
+      0.211936,
+      0.421753
+    ],
+    "rmse": 0.582958,
+    "rmse_sd": null,
+    "mae": 0.453665,
+    "mae_sd": null,
+    "spearman": 0.500738,
+    "spearman_sd": null,
+    "bottom20_precision": 0.65,
+    "bottom20_precision_sd": null,
+    "r2_ci95_cluster": {
+      "unit": "zone",
+      "n_clusters": 8,
+      "n_boot": 2000,
+      "ci95": [
+        0.097781,
+        0.476024
+      ]
+    }
+  },
+  "baselines": {
+    "null": -0.00846,
+    "growth_ols": 0.274626,
+    "core_outer": 0.268975
+  },
+  "baselines_lozo": {
+    "null": -0.104611,
+    "growth_ols": 0.270979,
+    "core_outer": 0.266912
+  },
+  "models_random_cv_r2": {
+    "null": {
+      "r2_mean": -0.00846,
+      "r2_ci95": [
+        -0.036367,
+        -0.006556
+      ]
+    },
+    "growth_ols": {
+      "r2_mean": 0.274626,
+      "r2_ci95": [
+        0.144188,
+        0.381681
+      ]
+    },
+    "core_outer": {
+      "r2_mean": 0.268975,
+      "r2_ci95": [
+        0.129155,
+        0.377989
+      ]
+    },
+    "ridge": {
+      "r2_mean": 0.340795,
+      "r2_ci95": [
+        0.221259,
+        0.428504
+      ]
+    },
+    "lasso": {
+      "r2_mean": 0.315737,
+      "r2_ci95": [
+        0.200726,
+        0.401874
+      ]
+    },
+    "enet": {
+      "r2_mean": 0.339483,
+      "r2_ci95": [
+        0.2232,
+        0.424549
+      ]
+    },
+    "pls": {
+      "r2_mean": 0.347141,
+      "r2_ci95": [
+        0.196533,
+        0.451039
+      ]
+    },
+    "rf": {
+      "r2_mean": 0.350542,
+      "r2_ci95": [
+        0.227545,
+        0.448759
+      ]
+    },
+    "et": {
+      "r2_mean": 0.354346,
+      "r2_ci95": [
+        0.232547,
+        0.449508
+      ]
+    },
+    "gbr": {
+      "r2_mean": 0.322505,
+      "r2_ci95": [
+        0.199985,
+        0.416035
+      ]
+    },
+    "stack": {
+      "r2_mean": 0.347888,
+      "r2_ci95": [
+        0.20902,
+        0.450052
+      ]
+    },
+    "avg": {
+      "r2_mean": 0.353488,
+      "r2_ci95": [
+        0.228637,
+        0.448579
+      ]
+    }
+  },
+  "highest_random_cv_r2": {
+    "model": "et",
+    "r2_mean": 0.354346,
+    "note": "for information only; the final model is not chosen on this"
+  },
+  "tests_vs_final_model": {
+    "null": {
+      "mean_diff_mse": 0.178141,
+      "p": 3e-06,
+      "p_holm": 3.6e-05
+    },
+    "growth_ols": {
+      "mean_diff_mse": 0.033691,
+      "p": 0.225523,
+      "p_holm": 1.0
+    },
+    "core_outer": {
+      "mean_diff_mse": 0.03661,
+      "p": 0.145958,
+      "p_holm": 1.0
+    },
+    "lasso": {
+      "mean_diff_mse": 0.012811,
+      "p": 0.259586,
+      "p_holm": 1.0
+    },
+    "enet": {
+      "mean_diff_mse": 0.00068,
+      "p": 0.908776,
+      "p_holm": 1.0
+    },
+    "pls": {
+      "mean_diff_mse": -0.003325,
+      "p": 0.820418,
+      "p_holm": 1.0
+    },
+    "rf": {
+      "mean_diff_mse": -0.004905,
+      "p": 0.682109,
+      "p_holm": 1.0
+    },
+    "et": {
+      "mean_diff_mse": -0.006867,
+      "p": 0.52968,
+      "p_holm": 1.0
+    },
+    "gbr": {
+      "mean_diff_mse": 0.009337,
+      "p": 0.520558,
+      "p_holm": 1.0
+    },
+    "stack": {
+      "mean_diff_mse": -0.003644,
+      "p": 0.742428,
+      "p_holm": 1.0
+    },
+    "avg": {
+      "mean_diff_mse": -0.006458,
+      "p": 0.353024,
+      "p_holm": 1.0
+    }
+  },
+  "within_group": {
+    "core": {
+      "n": 132,
+      "r2_around_group_mean": -0.113105,
+      "spearman": 0.03811
+    },
+    "outer": {
+      "n": 66,
+      "r2_around_group_mean": 0.260818,
+      "spearman": 0.560952
+    },
+    "definition": "per repeat: R^2 around the group's own observed mean (1 - SSE/SS, raw out-of-fold predictions, so a bias of the group counts as error) and Spearman correlation within the group; mean over the repeats"
+  },
+  "intervals": {
+    "level": 0.8,
+    "coverage": 0.804545,
+    "mean_width": 1.52419,
+    "coverage_sd_over_repeats": 0.009831,
+    "coverage_repeat0": 0.79798,
+    "coverage_shown_intervals": 0.80303,
+    "shown_intervals": "results/ward_table.csv and the dashboard: nested CV+ bounds averaged over the repeats, centred on the repeat-averaged prediction",
+    "conditional_coverage": {
+      "unit": "ward-repeats of the nested CV+ (every ward in every repeat)",
+      "width_range": [
+        1.350667,
+        1.804748
+      ],
+      "by_observed_quintile": {
+        "Q1_lowest": 0.6125,
+        "Q2": 0.887179,
+        "Q3": 1.0,
+        "Q4": 0.989744,
+        "Q5_highest": 0.54
+      },
+      "by_zone": {
+        "Bommanahalli": 0.75,
+        "Dasarahalli": 0.8,
+        "East": 0.704545,
+        "Mahadevapura": 0.841176,
+        "Rajarajeshwari": 0.971429,
+        "South": 0.837736,
+        "West": 0.902857,
+        "Yelahanka": 0.545455
+      },
+      "by_area": {
+        "core": 0.810606,
+        "outer": 0.792424
+      },
+      "below_interval_share": 0.100505,
+      "above_interval_share": 0.094949
+    },
+    "guarantee": "CV+ guarantees coverage of at least about 1 - 2 x (1 - level) in finite samples for exchangeable wards; close to the nominal level is typical, and the figures here are empirical",
+    "method": "CV+ (Barber et al. 2021), inner 5-fold, nested in the outer repeated 5-fold CV"
+  },
+  "comparison_with_paper": {
+    "paper_ridge_random_r2_with_sc_st": 0.3414,
+    "paper_ridge_lozo_r2_with_sc_st": 0.336,
+    "difference_random": -0.000605,
+    "difference_lozo": -0.002602,
+    "note": "Same wards, same target, same splits and features; the only change is the exclusion of the Scheduled Caste/Tribe shares (the paper reports -0.0006 for that removal)."
+  },
+  "software": {
+    "python": "3.13.11",
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.9.1",
+    "joblib": "1.5.2",
+    "scipy": "1.16.3"
+  },
+  "fingerprint": {
+    "data/processed/ward_features.csv": "f246bc42cac9e6a6de7b18a4405d8fc524827e82917b6f2a3feea45db6c1b341",
+    "data/processed/wards.csv": "4906832188c27f2e1c4256cbf088155fa73abc1f1f3fffeabf4a17fe6f43ff9f",
+    "scripts/02_benchmark.py": "37df6be5d4f8669d016275ca1694c1a236e330a827984ae74dab02244afef3d9",
+    "src/wardq/config.py": "cf7221f7aa01c12a272cfe6589c7e59274d44d5ec4b3c3d22148bf801a9886eb",
+    "src/wardq/data.py": "67538f9eda31a91f595bcb3b0c212ea0f05429fce8b12de6122524d32fff565b",
+    "src/wardq/features.py": "4c42451cc7655073913d05a453fd43ff549d83f0f5c13272750f6e93e7f003d9",
+    "src/wardq/models.py": "090d99e10c4b82d6fd355a21f281a4f01f9e958bbae1474668b455f7ccd0c18f",
+    "src/wardq/uncertainty.py": "e8bf6866fde5046ebb482acb67aea733ead41a88a065ced17dd093736432b608",
+    "src/wardq/validation.py": "1a5b259f2d28f2eec7fa78760f5a46f4477f62f1a978b933e4d2fb12c5f74a64"
+  },
+  "generated_by": "scripts/02_benchmark.py (wardq.validation.run_cv, pooled_summary; wardq.uncertainty.nested_cvplus_intervals)"
+}

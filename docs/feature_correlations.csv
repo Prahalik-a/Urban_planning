@@ -1,0 +1,106 @@
+feature,label,domain,direction,spearman_r,abs_r_gt_0_15,direction_agrees_with_sign
+water_tap_treated,"Drinking water from a tap, treated source",Household water access,1,0.505091,yes,yes
+water_tap_untreated,"Drinking water from a tap, untreated source",Household water access,-1,-0.461470,yes,yes
+water_well_covered,Drinking water from a covered well,Household water access,-1,-0.197027,yes,yes
+water_well_uncovered,Drinking water from an uncovered well,Household water access,-1,-0.069965,no,yes
+water_handpump,Drinking water from a hand pump,Household water access,-1,-0.320588,yes,yes
+water_tubewell,Drinking water from a tube-well or borehole,Household water access,-1,-0.471507,yes,yes
+water_spring,Drinking water from a spring,Household water access,-1,0.128971,no,no
+water_river_canal,Drinking water from a river or canal,Household water access,-1,-0.149510,no,yes
+water_tank_pond,"Drinking water from a tank, pond or lake",Household water access,-1,-0.233172,yes,yes
+water_other,Drinking water from other sources,Household water access,-1,-0.394267,yes,yes
+water_within_premises,Drinking water source within the premises,Household water access,1,0.461753,yes,yes
+water_near_premises,Drinking water source near the premises (within 100 m),Household water access,-1,-0.449787,yes,yes
+water_away,Drinking water source away from the premises (beyond 100 m),Household water access,-1,-0.438765,yes,yes
+lat_within_premises,Latrine within the premises,Household sanitation and drainage,1,0.226273,yes,yes
+lat_flush_sewer,Flush latrine connected to the piped sewer,Household sanitation and drainage,1,0.497504,yes,yes
+lat_flush_septic,Flush latrine connected to a septic tank,Household sanitation and drainage,-1,-0.498099,yes,yes
+lat_flush_other,Flush latrine connected to another system,Household sanitation and drainage,-1,-0.259886,yes,yes
+lat_pit_slab,Pit latrine with slab or ventilated improved pit,Household sanitation and drainage,-1,-0.484047,yes,yes
+lat_pit_open,"Pit latrine without slab, or open pit",Household sanitation and drainage,-1,-0.315162,yes,yes
+nightsoil_open_drain,Night soil disposed into an open drain,Household sanitation and drainage,-1,-0.404697,yes,yes
+nightsoil_human,Night soil removed by a person (service latrine),Household sanitation and drainage,-1,-0.154554,yes,yes
+nightsoil_animal,Night soil serviced by an animal,Household sanitation and drainage,-1,-0.116260,no,yes
+lat_public,No latrine within the premises: uses a public latrine,Household sanitation and drainage,-1,0.050769,no,no
+open_defecation,No latrine within the premises: open defecation,Household sanitation and drainage,-1,-0.394431,yes,yes
+bath_bathroom,Bathroom within the premises,Household sanitation and drainage,0,0.246197,yes,context
+bath_no_roof,Bathing enclosure without a roof,Household sanitation and drainage,0,-0.301873,yes,context
+bath_none,No bathing facility within the premises,Household sanitation and drainage,0,-0.167941,yes,context
+drain_closed,Waste water to closed drainage,Household sanitation and drainage,1,0.488889,yes,yes
+drain_open,Waste water to open drainage,Household sanitation and drainage,-1,-0.481888,yes,yes
+drain_none,Waste water with no drainage,Household sanitation and drainage,-1,-0.366345,yes,yes
+house_good,Dwelling in good condition,Housing,0,0.221198,yes,context
+house_livable,Dwelling in livable condition,Housing,0,-0.215165,yes,context
+house_dilapidated,Dwelling in dilapidated condition,Housing,0,-0.094328,no,context
+house_mixed_use,Dwelling also used for other purposes (residence-cum-other use),Housing,0,0.032720,no,context
+struct_permanent,Permanent structure,Housing,0,0.127946,no,context
+struct_semipermanent,Semi-permanent structure,Housing,0,-0.081506,no,context
+struct_temporary,Temporary structure,Housing,0,-0.217719,yes,context
+struct_nonserviceable,Non-serviceable temporary structure,Housing,0,-0.267800,yes,context
+own_owned,Owned dwelling,Housing,0,0.222752,yes,context
+own_rented,Rented dwelling,Housing,0,-0.249938,yes,context
+own_other,Other tenure (neither owned nor rented),Housing,0,0.323266,yes,context
+kitchen_inside,"Cooking inside the house, with a kitchen",Housing,0,0.053788,no,context
+kitchen_inside_none,"Cooking inside the house, no kitchen",Housing,0,-0.027944,no,context
+kitchen_outside,Cooking outside the house,Housing,0,-0.202977,yes,context
+hhsize_1,Households of 1 person,Household composition,0,-0.051855,no,context
+hhsize_2,Households of 2 persons,Household composition,0,-0.138797,no,context
+hhsize_3,Households of 3 persons,Household composition,0,-0.112412,no,context
+hhsize_4,Households of 4 persons,Household composition,0,-0.142504,no,context
+hhsize_5,Households of 5 persons,Household composition,0,0.104891,no,context
+hhsize_6_8,Households of 6 to 8 persons,Household composition,0,0.203709,yes,context
+hhsize_9p,Households of 9 or more persons,Household composition,0,0.400162,yes,context
+couples_0,Households with no married couple,Household composition,0,-0.069912,no,context
+couples_2,Households with two married couples,Household composition,0,0.286222,yes,context
+couples_3p,Households with three married couples,Household composition,0,0.375242,yes,context
+light_electric,Electricity as main source of lighting,Energy,1,0.333457,yes,yes
+light_kerosene,Kerosene as main source of lighting,Energy,-1,-0.343121,yes,yes
+light_solar,Solar energy as main source of lighting,Energy,-1,-0.089034,no,yes
+light_none,No lighting,Energy,-1,-0.183738,yes,yes
+fuel_firewood,Firewood as cooking fuel,Energy,0,-0.201691,yes,context
+fuel_crop_residue,Crop residue as cooking fuel,Energy,0,-0.263156,yes,context
+fuel_kerosene,Kerosene as cooking fuel,Energy,0,-0.285784,yes,context
+fuel_lpg_png,LPG or piped natural gas as cooking fuel,Energy,0,0.309097,yes,context
+fuel_electricity,Electricity as cooking fuel,Energy,0,0.170709,yes,context
+fuel_biogas,Biogas as cooking fuel,Energy,0,-0.191358,yes,context
+fuel_no_cooking,No cooking in the household,Energy,0,-0.024305,no,context
+banking,Households using banking services,Assets,0,0.321121,yes,context
+asset_radio,Households with a radio or transistor,Assets,0,0.205538,yes,context
+asset_tv,Households with a television,Assets,0,0.410061,yes,context
+asset_computer_net,"Households with a computer or laptop, with internet",Assets,0,0.282875,yes,context
+asset_computer_nonet,"Households with a computer or laptop, without internet",Assets,0,0.278254,yes,context
+phone_landline_only,Households with a landline telephone only,Assets,0,0.266800,yes,context
+phone_mobile_only,Households with a mobile phone only,Assets,0,-0.352847,yes,context
+phone_both,Households with both landline and mobile phone,Assets,0,0.342877,yes,context
+asset_bicycle,Households with a bicycle,Assets,0,0.111686,no,context
+asset_twowheeler,"Households with a scooter, motorcycle or moped",Assets,0,0.304735,yes,context
+asset_car,"Households with a car, jeep or van",Assets,0,0.236190,yes,context
+asset_all,"Households with all listed assets (TV, computer, telephone, two-wheeler or car)",Assets,0,0.296434,yes,context
+asset_none,Households with none of the listed assets,Assets,0,-0.336226,yes,context
+log_pop,"Population, 2011 (natural log)",Demographics,0,-0.399311,yes,context
+log_density,"Population density, 2011 (natural log)",Demographics,0,0.287372,yes,context
+sex_ratio,Sex ratio,Demographics,0,0.327041,yes,context
+hh_size_mean,Mean household size,Demographics,0,0.210552,yes,context
+worker_ratio,Work participation rate (Census workers per resident),Demographics,0,-0.225428,yes,context
+log_pop_growth,Population growth 2001-2011 (log ratio),Demographics,0,-0.467089,yes,context
+log_area,Ward area (natural log),Public infrastructure,0,-0.357306,yes,context
+road_density,Road length per km² of ward area,Public infrastructure,1,0.212324,yes,yes
+lights_per_km,Streetlights per road-km,Public infrastructure,1,0.294834,yes,yes
+lights_per_1k,"Streetlights per 1,000 residents",Public infrastructure,0,-0.085270,no,context
+parks_per_1k,"Parks per 1,000 residents",Public infrastructure,1,0.111533,no,yes
+park_m2_per_cap,Park area per resident,Public infrastructure,1,0.149688,no,yes
+lakes_per_km2,Lakes per km²,Public infrastructure,0,-0.227871,yes,context
+lake_share_area,Lake area as a share of ward area,Public infrastructure,0,-0.272875,yes,context
+playgrounds_per_1k,"Playgrounds per 1,000 residents",Public infrastructure,1,0.169933,yes,yes
+pg_m2_per_cap,Playground area per resident,Public infrastructure,1,0.144421,no,yes
+schools_per_1k,"Government schools per 1,000 residents",Public infrastructure,0,-0.078389,no,context
+police_stations,Police stations in the ward,Public infrastructure,0,0.141007,no,context
+fire_station,Fire station in the ward,Public infrastructure,0,-0.005000,no,context
+bmtc_ttmc,BMTC traffic and transit management centre in the ward,Public infrastructure,0,-0.101453,no,context
+busstops_per_km2,Bus stops per km²,Public infrastructure,1,0.379398,yes,yes
+log_busroutes,Bus routes serving the ward (log of 1 + routes),Public infrastructure,1,0.137485,no,yes
+waste_kg_cap,Waste generated per resident,Solid waste,0,-0.408904,yes,context
+sweep_kg_cap,Street-sweeping waste per resident,Solid waste,0,0.248097,yes,context
+commwaste_kg_cap,Commercial waste per resident,Solid waste,0,0.257385,yes,context
+vehicles_per_10k,"Waste collection vehicles per 10,000 residents",Solid waste,1,0.178864,yes,yes
+vehicles_per_tonne,Waste collection vehicles per tonne of daily waste,Solid waste,1,0.392741,yes,yes

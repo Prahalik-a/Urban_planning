@@ -1,0 +1,15 @@
+# Exact versions used to produce every result, figure and the saved model (Python 3.13.9).
+# The saved model (models/final_model.joblib) is only loaded with these versions; after an upgrade,
+# run  python scripts/05_train_final_model.py  (wardq.models.load_final_model tells you so).
+numpy==2.3.5
+pandas==2.3.3
+scikit-learn==1.9.1
+scipy==1.16.3
+joblib==1.5.2
+threadpoolctl==3.5.0
+statsmodels==0.14.5
+matplotlib==3.10.6
+plotly==6.3.0
+streamlit==1.51.0
+shapely==2.2.0
+pytest==8.4.2

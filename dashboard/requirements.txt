@@ -1,0 +1,13 @@
+# Dashboard dependencies (Python 3.13), pinned to the exact versions that built the saved model.
+# wardq.models.load_final_model compares numpy, pandas, scikit-learn, scipy and joblib with
+# models/model_card.json and refuses to load the model with other versions; after an upgrade run
+#   python scripts/05_train_final_model.py
+streamlit==1.51.0
+plotly==6.3.0
+pandas==2.3.3
+numpy==2.3.5
+scikit-learn==1.9.1
+scipy==1.16.3
+joblib==1.5.2
+threadpoolctl==3.5.0
+shapely==2.2.0

@@ -1,0 +1,143 @@
+# Ward quality dashboard
+
+A Streamlit dashboard that shows the official Janaagraha Ward Quality Score (WQS) 2013 of
+Bengaluru's 198 BBMP wards (2009-2022 delimitation). It sets the score next to what census and
+municipal data predict, shows how that prediction breaks down by domain, and lets you see how the
+prediction moves when you change the inputs.
+
+The dashboard only **reads** result files. It never re-estimates anything, so every number it
+shows can be traced back to a file in the repository. It deliberately shows no headline numbers of
+its own: they come from `results/metrics.json`.
+
+## Run it
+
+From the repository root, with Python 3.13:
+
+```bash
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r dashboard/requirements.txt
+streamlit run dashboard/app.py
+```
+
+The dashboard needs the artefacts that the numbered scripts write. A fresh checkout of the
+repository already contains them. If any are missing, run `bash run_all.sh`, or run the scripts
+`01`, `02`, `05` and `06` in `scripts/` in that order. When a file is missing, the dashboard stops
+and names the command that creates it.
+
+The versions in `requirements.txt` are pinned to the versions that built the saved model.
+`wardq.models.load_final_model` refuses to load the model with other versions of numpy, pandas,
+scikit-learn, scipy or joblib. After an upgrade, run `python scripts/05_train_final_model.py`.
+Only the What-if page needs the model; the other pages keep working and the What-if page shows the
+error.
+
+## Pages
+
+| Page | What it shows | What it deliberately does not show |
+|---|---|---|
+| **Map** | Choropleth of the 198 wards, coloured by the official WQS 2013, one of its five components, the out-of-fold prediction, or the residual (official minus prediction). Optional zone boundaries; the ward chosen in the sidebar is outlined. | "Good" / "Needs work" labels, or tiles from a map server |
+| **Ward profile** | Official score (Databook) with two ranks of it: the tie-aware rank computed from the published two-decimal scores (ties share the best rank) and the Databook's own published rank (which breaks ties); zone and constituency; the out-of-fold prediction with its 80% interval; for core wards, the caveat that the model does not rank wards within the core; the five components against the zone and city medians; and the key inputs **in raw units** against the zone and city medians. All 105 inputs are in an expander. | In-sample predictions or scaled values |
+| **Diagnostics** | The signed contribution of each service domain (and the inputs it counts) to the ward's out-of-fold prediction, plus the grey "not interpreted" and context bars; the material deficits, or "No material deficit identified"; the indicators to examine (first five, with a "show all" switch); caveats. | Causal or prescriptive advice, or context variables reported as a lack |
+| **What-if** | The change in the final model's prediction when actionable inputs change: `predict(modified) - predict(unmodified)`, with its ward-bootstrap range (level and number of refits read from the model file) and an exact per-input split. A reset button puts the sliders back. | A new score, a projected rank, or causal wording |
+| **Compare wards** | Up to four wards side by side: official scores, ranks, predictions with intervals, and inputs in raw units. | Rankings of predictions |
+| **Rankings** | Wards ordered by the **official** WQS 2013 with tie-aware ranks, filterable by zone. Out-of-fold predictions and intervals are shown for context. | Ranks of predictions |
+| **About** | Accuracy (read from `results/metrics.json`), a comparison of the learners, data sources and licences, limitations, and the citation. | The withdrawn leaky accuracy of the earlier draft |
+
+## Files it reads
+
+| File | Written by | Used for |
+|---|---|---|
+| `results/ward_table.csv` | `scripts/02_benchmark.py` | official scores, both ranks, zones, out-of-fold predictions (mean over the CV repeats), 80% intervals (nested CV+ bounds averaged over the same repeats, so the interval is centred on the prediction shown), residuals |
+| `results/metrics.json` | `scripts/02_benchmark.py` | every accuracy figure |
+| `results/ward_diagnostics.csv` | `scripts/06_ward_diagnostics.py` | domain contributions |
+| `results/ward_deficits.csv` | `scripts/06_ward_diagnostics.py` | material deficits and indicators to examine |
+| `models/final_model.joblib`, `models/model_card.json` | `scripts/05_train_final_model.py` | what-if changes, loaded through `wardq.models.load_final_model` |
+| `data/processed/ward_features.csv` | `scripts/01_build_dataset.py` | model inputs in their raw units |
+| `data/reference/feature_dictionary.csv` | part of the repository | labels, units, domains, directions, actionable flags, census questions |
+| `data/raw/BBMP_oldWards.geojson` | part of the repository | ward boundaries |
+
+Loads are cached (`st.cache_data` / `st.cache_resource`) and keyed on each file's modification
+time, so a re-run of the scripts is picked up without restarting the app.
+
+## How the earlier dashboards' problems are avoided
+
+The numbers are the owner's issue numbers. `ISSUES_FIXED.md` in the repository root covers every
+issue.
+
+| Issue | What was wrong | What the dashboard does now | Test |
+|---|---|---|---|
+| 3 | The map used the 243-ward 2022 layer with 198-ward data, so wards were painted about 7.6 km from where they are. | It uses the 198-ward `BBMP_oldWards.geojson` joined on `properties.WARD_NO`. All 198 wards match, the names agree, and no polygon is left without data. | `tests/test_map.py` |
+| 4 | "Score Change" was the model's prediction minus the actual score, so wards showed a change before any slider moved. | The change is `predict(modified) - predict(unmodified)` from the same final model. It is exactly `0.000` until an input changes, and there is no projected rank. | `test_whatif_defaults_show_exactly_zero`, `test_whatif_one_slider_changes_prediction_by_the_linear_amount` |
+| 10 | The dashboard ran a model that was never evaluated. | Predictions are the benchmarked final model's out-of-fold predictions and intervals. The fitted final model is used only for what-if changes. | `test_profile_shows_official_score_oof_prediction_and_zone` |
+| 11 | Zones were wrong or missing for 65 wards. | Zones come from the documented lookup, through `results/ward_table.csv` (for example, ward 45 Malleswaram is in West). | `test_profile_shows_official_score_oof_prediction_and_zone` |
+| 15 | The simulator sounded causal. | Every what-if result carries an "association, not cause" note and a bootstrap range. Inputs are limited to the observed range, census shares keep their total, and linked inputs move together. | `test_whatif_page_states_association_not_cause`, `test_apply_whatif_*` |
+| 22 | Scaled values were shown as real units. | Every value is shown in the unit of the feature dictionary. Log inputs are converted back (population in persons, density in persons per km², bus routes as a count, growth in % change). | `test_profile_indicators_are_in_raw_units` |
+| 23 | Two conflicting headline results were shipped. | Accuracy figures are read from `results/metrics.json` only. | `test_about_numbers_come_from_metrics_json` |
+
+The dashboard also avoids these problems of the earlier versions:
+
+- **No league-table labels.** Wards are not labelled "Good" or "Needs work" from predictions.
+- **Official ranks only.** Rankings use the official score: the tie-aware rank (ties share a rank)
+  and the Databook's own rank are both shown.
+- **No in-sample predictions** are shown.
+- **No caste or tribe variables** are used.
+- **Non-causal wording** throughout (tested by `test_no_causal_or_league_table_wording`).
+
+## What-if rules
+
+- **Which inputs can change.** Only service and infrastructure measures that a municipality or
+  utility can act on are offered (the `actionable` flag of the dictionary). Context variables
+  (household composition, assets, housing, demographics) cannot be changed.
+- **Observed range.** Sliders run over the range observed across the 198 wards.
+- **Census questions keep their total.** The answers to one census question keep the ward's
+  total. When you set one answer, the answers you did not set are re-scaled in proportion to the
+  ward's own shares, inside their observed ranges. If that is impossible, the page says why and
+  computes nothing. For example, if all answers are set and do not add up, or the other answers
+  are all 0%.
+- **Linked inputs follow:**
+  - The latrine subtotal "within the premises" follows the latrine types.
+  - Streetlights per 1,000 residents follow streetlights per road-km and road density, because
+    they are the same streetlight count.
+  - Collection vehicles per tonne of waste follow vehicles per 10,000 residents, because they are
+    the same vehicle count.
+- **Exact split.** The final model is linear, so the change splits exactly into per-input amounts.
+  The table shows them, and flags inputs whose coefficient has the opposite sign to the expected
+  direction (an artefact of correlated inputs) and linked context inputs whose association runs
+  against the inputs set. When a linked input carries most of the change (for example streetlights
+  per 1,000 residents when road density is raised), a warning says so.
+- **No change means exactly 0.** A slider moved and put back within half a step of the ward's value
+  counts as unchanged, and a tiny change is never shown as a signed zero.
+
+## Publishing (Streamlit Community Cloud)
+
+1. Push the repository to GitHub, including `results/`, `models/` and `data/`. The `results/cache/`
+   folder is not needed.
+2. Create the app with main file `dashboard/app.py` and Python 3.13. The platform installs
+   `dashboard/requirements.txt` and reads `.streamlit/config.toml` from the repository root.
+3. Usage statistics are switched off in `.streamlit/config.toml`.
+
+The map uses no tile server and needs no API key: the ward polygons are sent with the page. In a
+test run, the browser made no requests outside the app's own server.
+
+**Attribution must stay visible.** The Map and About pages show it: "Ward boundaries: DataMeet,
+Municipal_Spatial_Data, BBMP_oldWards.geojson (CC BY-SA 2.5 India)". Check the open items in
+`data/LICENCES.md` before publishing: the dashboard shows the Janaagraha Databook scores, whose
+redistribution terms are still to be confirmed.
+
+## Tests
+
+```bash
+OMP_NUM_THREADS=1 python -m pytest tests/test_dashboard.py tests/test_map.py
+```
+
+The tests run the app headless with `streamlit.testing.v1.AppTest`.
+
+- **Pages:**
+  - every page renders without an error for wards 1, 6 and 168;
+  - the ward pages render for all 198 wards.
+- **What-if:**
+  - it shows exactly `0.000` by default;
+  - one slider changes the prediction by exactly `coefficient / scale x change`;
+  - census shares keep their total;
+  - linked inputs follow.
+- **Content rules:** the wording, ranking, raw-unit and no-caste rules all hold.
+- **Map:** all 198 wards land on their own polygon.

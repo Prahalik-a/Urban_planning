@@ -1,0 +1,11 @@
+# Keep line endings as LF on every platform: run_all.sh and the scripts must run under bash,
+# and Windows checkouts with CRLF break them.
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.csv text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.geojson text eol=lf
+*.joblib binary
+*.png binary

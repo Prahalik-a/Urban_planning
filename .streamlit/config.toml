@@ -1,0 +1,13 @@
+# Streamlit settings for the dashboard. Streamlit reads this file when it is started from the
+# repository root (streamlit run dashboard/app.py); Streamlit Community Cloud reads it too.
+
+[browser]
+# Do not send usage statistics to Streamlit.
+gatherUsageStats = false
+
+[server]
+runOnSave = false
+
+[theme]
+# Accent colour only; light or dark follows the viewer's settings.
+primaryColor = "#2a78d6"

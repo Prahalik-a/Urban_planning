@@ -1,0 +1,191 @@
+{
+  "generated_by": "scripts/06_ward_diagnostics.py (wardq.explain)",
+  "model": "ridge: wardq.models.make_model('ridge'), out of fold",
+  "cv": "repeated 5-fold x 10, seed 2026 (the benchmark's splits)",
+  "rules": {
+    "tau_wqs_points": 0.1,
+    "stability": 0.8,
+    "tau_indicator_wqs_points": 0.01,
+    "min_repeats": 8,
+    "material_deficit": "service-domain contribution sum <= -0.1 in >= 8 of 10 repeats",
+    "service_domain_sum": "a service indicator's contribution counts in its domain in a repeat only if the coefficient of the fold model that explained the ward has the sign of the reviewed direction; otherwise it goes to the not-interpreted group",
+    "indicator": "direction != 0; contribution negative in >= 8 of 10 repeats and on average; mean contribution <= -0.01; value on the undesirable side of the city median; the coefficients of the fold models that explained the ward agree in sign with the direction in >= 8 of 10 repeats; feature in one of the ward's material domains",
+    "out_of_fold": "every input of a ward's report comes from fold models that did not see the ward; no model fitted on all 198 wards is used",
+    "wording": "Indicators associated with a lower predicted score; examine in a field audit"
+  },
+  "groups": {
+    "Household water access": 13,
+    "Household sanitation and drainage": 14,
+    "Energy": 4,
+    "Public infrastructure": 8,
+    "Solid waste": 2,
+    "Context (not a service measure)": 64
+  },
+  "n_wards": 198,
+  "n_wards_with_material_deficit": 52,
+  "share_wards_with_material_deficit": 0.262626,
+  "main_deficit_domain_counts": {
+    "Household water access": 18,
+    "Household sanitation and drainage": 34,
+    "Energy": 0,
+    "Public infrastructure": 0,
+    "Solid waste": 0,
+    "No material deficit identified": 146
+  },
+  "material_domain_counts": {
+    "Household water access": 39,
+    "Household sanitation and drainage": 38,
+    "Energy": 1,
+    "Public infrastructure": 0,
+    "Solid waste": 0
+  },
+  "n_material_domains_distribution": {
+    "0": 146,
+    "1": 26,
+    "2": 26
+  },
+  "indicators_per_flagged_ward": {
+    "median": 8.5,
+    "min": 2,
+    "max": 16
+  },
+  "n_listed_indicators": 493,
+  "smallest_listed_indicator_abs_contrib": 0.010082,
+  "flagged_wards_without_listed_indicator": 0,
+  "top_5_indicators": [
+    {
+      "feature": "lat_flush_sewer",
+      "label": "Flush latrine connected to the piped sewer",
+      "n_wards": 37
+    },
+    {
+      "feature": "drain_closed",
+      "label": "Waste water to closed drainage",
+      "n_wards": 36
+    },
+    {
+      "feature": "lat_pit_slab",
+      "label": "Pit latrine with slab or ventilated improved pit",
+      "n_wards": 36
+    },
+    {
+      "feature": "water_tap_treated",
+      "label": "Drinking water from a tap, treated source",
+      "n_wards": 36
+    },
+    {
+      "feature": "drain_open",
+      "label": "Waste water to open drainage",
+      "n_wards": 35
+    }
+  ],
+  "flagged_by_area": {
+    "core": 6,
+    "outer": 46
+  },
+  "flagged_in_observed_bottom_quintile": "31 of 40",
+  "flagged_in_observed_top_quintile": "4 of 40",
+  "repeat_variation_service_domains": {
+    "note": "SD over the CV repeats of a ward's service-domain sum: the stability rule removes this fold-assignment noise; it does not measure the statistical uncertainty of the coefficients",
+    "median_sd": 0.007323,
+    "p90_sd": 0.017839
+  },
+  "not_interpreted_contrib": {
+    "median_abs": 0.007111,
+    "max_abs": 0.203807
+  },
+  "examples": {
+    "best_official_wqs": {
+      "ward_no": 168,
+      "ward_name": "Pattabhiram Nagar",
+      "wqs_2013": 6.23,
+      "rank_2013": 1,
+      "main_deficit_domain": "No material deficit identified",
+      "material_domains": [],
+      "domain_contrib_mean": {
+        "Household water access": 0.099762,
+        "Household sanitation and drainage": 0.106028,
+        "Energy": 0.008751,
+        "Public infrastructure": 0.041165,
+        "Solid waste": 0.009246,
+        "Not interpreted (coefficient against the reviewed direction)": -0.01192,
+        "Context (not a service measure)": 0.270638
+      },
+      "n_indicators": 0,
+      "first_indicators": [],
+      "summary": "No material deficit identified"
+    },
+    "worst_official_wqs": {
+      "ward_no": 6,
+      "ward_name": "Thanisandra",
+      "wqs_2013": 2.36,
+      "rank_2013": 198,
+      "main_deficit_domain": "Household sanitation and drainage",
+      "material_domains": [
+        "Household sanitation and drainage",
+        "Household water access"
+      ],
+      "domain_contrib_mean": {
+        "Household water access": -0.235726,
+        "Household sanitation and drainage": -0.33198,
+        "Energy": -0.009925,
+        "Public infrastructure": -0.021206,
+        "Solid waste": -0.004737,
+        "Not interpreted (coefficient against the reviewed direction)": 0.050642,
+        "Context (not a service measure)": -0.12701
+      },
+      "n_indicators": 16,
+      "first_indicators": [
+        {
+          "feature": "drain_none",
+          "value": 15.0,
+          "city_median": 1.05,
+          "contrib_mean": -0.075815
+        },
+        {
+          "feature": "lat_pit_slab",
+          "value": 51.5,
+          "city_median": 0.45,
+          "contrib_mean": -0.068959
+        },
+        {
+          "feature": "lat_flush_sewer",
+          "value": 32.3,
+          "city_median": 93.85,
+          "contrib_mean": -0.053577
+        },
+        {
+          "feature": "drain_closed",
+          "value": 53.8,
+          "city_median": 95.9,
+          "contrib_mean": -0.042227
+        },
+        {
+          "feature": "water_near_premises",
+          "value": 33.2,
+          "city_median": 8.85,
+          "contrib_mean": -0.038516
+        }
+      ],
+      "summary": "Material deficits (out-of-fold contribution to the predicted score): Household sanitation and drainage (-0.33 WQS points), Household water access (-0.24 WQS points). Indicators associated with a lower predicted score; examine in a field audit: Waste water with no drainage: 15.00% of households (city median 1.05%); Pit latrine with slab or ventilated improved pit: 51.50% of households (city median 0.45%); Flush latrine connected to the piped sewer: 32.30% of households (city median 93.85%) (+13 more)."
+    }
+  },
+  "checks": {
+    "max_abs_diff_vs_oof_predictions": 0.0,
+    "max_abs_diff_vs_ward_table_pred_oof": 0.0
+  },
+  "fingerprint": {
+    "data/processed/ward_features.csv": "f246bc42cac9e6a6de7b18a4405d8fc524827e82917b6f2a3feea45db6c1b341",
+    "data/processed/wards.csv": "4906832188c27f2e1c4256cbf088155fa73abc1f1f3fffeabf4a17fe6f43ff9f",
+    "data/reference/feature_dictionary.csv": "9fcade85a6831e2f7dabef7553a283b63c4b3d411b0667a000349a8ff8fcaafc",
+    "results/oof_predictions.csv": "cc8b7730ea23da38d93ed709dda6763656ddc01bba36f279e890b69b4260a6bb",
+    "results/ward_table.csv": "d46a846657aeb437eb93288c30faac9f0f1372569f67cf60e3c9823f793ec39b",
+    "scripts/06_ward_diagnostics.py": "561f035c7f52ff35094837f561451f0b489c45194024f2c12186dea69843240f",
+    "src/wardq/config.py": "cf7221f7aa01c12a272cfe6589c7e59274d44d5ec4b3c3d22148bf801a9886eb",
+    "src/wardq/data.py": "67538f9eda31a91f595bcb3b0c212ea0f05429fce8b12de6122524d32fff565b",
+    "src/wardq/explain.py": "ae9502131fe6910b0617b9295021322d4f6d23181813718840edf241ad151e6b",
+    "src/wardq/features.py": "4c42451cc7655073913d05a453fd43ff549d83f0f5c13272750f6e93e7f003d9",
+    "src/wardq/models.py": "090d99e10c4b82d6fd355a21f281a4f01f9e958bbae1474668b455f7ccd0c18f",
+    "src/wardq/validation.py": "1a5b259f2d28f2eec7fa78760f5a46f4477f62f1a978b933e4d2fb12c5f74a64"
+  }
+}

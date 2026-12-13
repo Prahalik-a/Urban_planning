@@ -1,0 +1,154 @@
+{
+  "design": {
+    "splits": "repeated 5-fold x 10 (wardq.validation.repeated_kfold, seed 2026), identical for every variant",
+    "folds_sha256": "00d3808888316e1ee2e38085c59a397b87cef03d699cfb7b8fb88354f9968e68",
+    "in_fold": "scaling, PCA, filters and all tuning are fitted on the training wards of each fold only",
+    "test": "Nadeau-Bengio corrected resampled t-test on the per-fold contributions to Delta R^2; Holm adjustment within each family; alpha 0.05",
+    "families": [
+      "drop_domain",
+      "only_domain",
+      "preprocessing_ridge",
+      "preprocessing_et"
+    ],
+    "et_settings": {
+      "n_estimators": 300,
+      "max_features": 0.33,
+      "min_samples_leaf": 2
+    },
+    "pca_grid": [
+      1,
+      2,
+      5,
+      10,
+      20,
+      40,
+      60,
+      80,
+      "all"
+    ],
+    "corr_threshold": 0.9,
+    "min_abs_r": 0.05,
+    "pca_variance": 0.98
+  },
+  "reference": {
+    "ridge:all:standardised": {
+      "r2_mean": 0.340795,
+      "r2_ci95": [
+        0.221259,
+        0.428504
+      ]
+    },
+    "et:all:standardised": {
+      "r2_mean": 0.344177,
+      "r2_ci95": [
+        0.204462,
+        0.449181
+      ]
+    },
+    "null:all:none": {
+      "r2_mean": -0.00846,
+      "r2_ci95": [
+        -0.036367,
+        -0.006556
+      ]
+    }
+  },
+  "families": {
+    "drop_domain": {
+      "n_tests": 9,
+      "n_significant_holm": 0,
+      "significant": [],
+      "compared_with": [
+        "ridge:all:standardised"
+      ]
+    },
+    "only_domain": {
+      "n_tests": 9,
+      "n_significant_holm": 5,
+      "significant": [
+        "ridge:only_housing:standardised",
+        "ridge:only_household_composition:standardised",
+        "ridge:only_energy:standardised",
+        "ridge:only_assets:standardised",
+        "ridge:only_solid_waste:standardised"
+      ],
+      "compared_with": [
+        "ridge:all:standardised"
+      ]
+    },
+    "preprocessing_ridge": {
+      "n_tests": 6,
+      "n_significant_holm": 0,
+      "significant": [],
+      "compared_with": [
+        "ridge:all:standardised"
+      ]
+    },
+    "preprocessing_et": {
+      "n_tests": 6,
+      "n_significant_holm": 0,
+      "significant": [],
+      "compared_with": [
+        "et:all:standardised"
+      ]
+    }
+  },
+  "pca_tuned_components": {
+    "ridge": {
+      "2": 4,
+      "5": 37,
+      "10": 5,
+      "20": 4
+    },
+    "et": {
+      "2": 32,
+      "10": 17,
+      "20": 1
+    }
+  },
+  "inputs_after_filters": {
+    "corr_filter": {
+      "median": 83.0,
+      "min": 81,
+      "max": 86
+    },
+    "univariate": {
+      "median": 95.0,
+      "min": 90,
+      "max": 100
+    },
+    "draft_selection": {
+      "median": 76.0,
+      "min": 71,
+      "max": 80
+    },
+    "pca_var98": {
+      "median": 57.0,
+      "min": 56,
+      "max": 57
+    }
+  },
+  "checks": {
+    "all_variants_on_identical_folds": true,
+    "reference_equals_run_cv_ridge_max_abs_diff": 0.0,
+    "filters_identical_for_ridge_and_extra_trees": [
+      "corr_filter",
+      "univariate",
+      "draft_selection",
+      "pca_var98"
+    ]
+  },
+  "generated_by": "scripts/04_ablation.py",
+  "fingerprint": {
+    "data/processed/ward_features.csv": "f246bc42cac9e6a6de7b18a4405d8fc524827e82917b6f2a3feea45db6c1b341",
+    "data/processed/wards.csv": "4906832188c27f2e1c4256cbf088155fa73abc1f1f3fffeabf4a17fe6f43ff9f",
+    "data/reference/feature_dictionary.csv": "9fcade85a6831e2f7dabef7553a283b63c4b3d411b0667a000349a8ff8fcaafc",
+    "scripts/04_ablation.py": "ceab6af9bff7c778274a6fbd636637fb1cff776e1926174810d3e2d1bd073791",
+    "src/wardq/config.py": "cf7221f7aa01c12a272cfe6589c7e59274d44d5ec4b3c3d22148bf801a9886eb",
+    "src/wardq/data.py": "67538f9eda31a91f595bcb3b0c212ea0f05429fce8b12de6122524d32fff565b",
+    "src/wardq/features.py": "4c42451cc7655073913d05a453fd43ff549d83f0f5c13272750f6e93e7f003d9",
+    "src/wardq/models.py": "090d99e10c4b82d6fd355a21f281a4f01f9e958bbae1474668b455f7ccd0c18f",
+    "src/wardq/transformers.py": "c4ce71d6c89c5dea167dbfb8ef8eeed6ff2a78b0a4c3ee6d910ccf17e52bf609",
+    "src/wardq/validation.py": "1a5b259f2d28f2eec7fa78760f5a46f4477f62f1a978b933e4d2fb12c5f74a64"
+  }
+}

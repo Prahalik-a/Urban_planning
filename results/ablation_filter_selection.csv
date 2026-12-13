@@ -1,0 +1,106 @@
+feature,domain,share_removed_corr_filter,share_removed_univariate,share_removed_draft_selection,corr_filter_kept_instead,corr_filter_kept_instead_folds
+water_tap_treated,Household water access,0.04,0.0,0.04,water_tubewell,2
+water_tap_untreated,Household water access,0.0,0.0,0.0,,0
+water_well_covered,Household water access,0.0,0.0,0.0,,0
+water_well_uncovered,Household water access,0.0,0.58,0.58,,0
+water_handpump,Household water access,0.0,0.0,0.0,,0
+water_tubewell,Household water access,0.96,0.0,0.96,water_tap_treated,48
+water_spring,Household water access,0.0,0.02,0.02,,0
+water_river_canal,Household water access,0.0,0.8,0.8,,0
+water_tank_pond,Household water access,0.0,0.0,0.0,,0
+water_other,Household water access,0.0,0.0,0.0,,0
+water_within_premises,Household water access,0.1,0.0,0.1,water_near_premises,5
+water_near_premises,Household water access,0.9,0.0,0.9,water_within_premises,45
+water_away,Household water access,0.02,0.0,0.02,water_within_premises,1
+lat_within_premises,Household sanitation and drainage,0.24,0.0,0.24,bath_bathroom,12
+lat_flush_sewer,Household sanitation and drainage,1.0,0.0,1.0,drain_closed,49
+lat_flush_septic,Household sanitation and drainage,0.0,0.0,0.0,,0
+lat_flush_other,Household sanitation and drainage,0.0,0.0,0.0,,0
+lat_pit_slab,Household sanitation and drainage,0.96,0.0,0.96,drain_closed,48
+lat_pit_open,Household sanitation and drainage,0.0,0.0,0.0,,0
+nightsoil_open_drain,Household sanitation and drainage,0.0,0.0,0.0,,0
+nightsoil_human,Household sanitation and drainage,0.0,0.0,0.0,,0
+nightsoil_animal,Household sanitation and drainage,0.0,0.0,0.0,,0
+lat_public,Household sanitation and drainage,0.3,0.34,0.48,lat_within_premises,15
+open_defecation,Household sanitation and drainage,0.0,0.0,0.0,,0
+bath_bathroom,Household sanitation and drainage,0.0,0.0,0.0,,0
+bath_no_roof,Household sanitation and drainage,0.0,0.0,0.0,,0
+bath_none,Household sanitation and drainage,0.9,0.02,0.9,bath_bathroom,45
+drain_closed,Household sanitation and drainage,0.04,0.0,0.04,lat_flush_sewer,1
+drain_open,Household sanitation and drainage,1.0,0.0,1.0,drain_closed,50
+drain_none,Household sanitation and drainage,0.0,0.0,0.0,,0
+house_good,Housing,0.78,0.0,0.78,house_livable,39
+house_livable,Housing,0.22,0.0,0.22,house_good,11
+house_dilapidated,Housing,0.0,0.36,0.36,,0
+house_mixed_use,Housing,0.0,0.8,0.8,,0
+struct_permanent,Housing,0.02,0.02,0.02,struct_semipermanent,1
+struct_semipermanent,Housing,0.98,0.28,1.0,struct_permanent,49
+struct_temporary,Housing,0.56,0.34,0.68,struct_nonserviceable,28
+struct_nonserviceable,Housing,0.38,0.32,0.54,struct_temporary,19
+own_owned,Housing,1.0,0.0,1.0,own_rented,50
+own_rented,Housing,0.0,0.0,0.0,,0
+own_other,Housing,0.0,0.0,0.0,,0
+kitchen_inside,Housing,0.76,0.98,1.0,kitchen_inside_none,38
+kitchen_inside_none,Housing,0.24,0.78,0.78,kitchen_inside,12
+kitchen_outside,Housing,0.0,0.16,0.16,,0
+hhsize_1,Household composition,0.0,0.12,0.12,,0
+hhsize_2,Household composition,0.0,0.0,0.0,,0
+hhsize_3,Household composition,0.96,0.1,0.96,hhsize_5,27
+hhsize_4,Household composition,0.0,0.02,0.02,,0
+hhsize_5,Household composition,0.98,0.12,0.98,hh_size_mean,31
+hhsize_6_8,Household composition,0.98,0.0,0.98,hh_size_mean,49
+hhsize_9p,Household composition,0.0,0.0,0.0,,0
+couples_0,Household composition,0.0,0.0,0.0,,0
+couples_2,Household composition,0.0,0.0,0.0,,0
+couples_3p,Household composition,0.0,0.0,0.0,,0
+light_electric,Energy,0.58,0.0,0.58,light_kerosene,29
+light_kerosene,Energy,0.36,0.0,0.36,light_electric,18
+light_solar,Energy,0.0,0.84,0.84,,0
+light_none,Energy,0.0,0.7,0.7,,0
+fuel_firewood,Energy,0.0,0.0,0.0,,0
+fuel_crop_residue,Energy,0.0,0.0,0.0,,0
+fuel_kerosene,Energy,1.0,0.0,1.0,fuel_lpg_png,50
+fuel_lpg_png,Energy,0.0,0.0,0.0,,0
+fuel_electricity,Energy,0.0,0.0,0.0,,0
+fuel_biogas,Energy,0.0,0.0,0.0,,0
+fuel_no_cooking,Energy,0.0,0.48,0.48,,0
+banking,Assets,0.0,0.0,0.0,,0
+asset_radio,Assets,0.0,0.0,0.0,,0
+asset_tv,Assets,0.0,0.0,0.0,,0
+asset_computer_net,Assets,1.0,0.0,1.0,asset_all,50
+asset_computer_nonet,Assets,0.0,0.0,0.0,,0
+phone_landline_only,Assets,0.0,0.0,0.0,,0
+phone_mobile_only,Assets,0.18,0.0,0.18,phone_both,9
+phone_both,Assets,0.82,0.0,0.82,phone_mobile_only,41
+asset_bicycle,Assets,0.0,0.02,0.02,,0
+asset_twowheeler,Assets,0.0,0.0,0.0,,0
+asset_car,Assets,1.0,0.0,1.0,asset_all,50
+asset_all,Assets,0.94,0.0,0.94,phone_both,34
+asset_none,Assets,0.0,0.0,0.0,,0
+log_pop,Demographics,0.0,0.0,0.0,,0
+log_density,Demographics,1.0,0.0,1.0,log_area,50
+sex_ratio,Demographics,0.0,0.0,0.0,,0
+hh_size_mean,Demographics,0.26,0.0,0.26,hhsize_9p,12
+worker_ratio,Demographics,0.0,0.0,0.0,,0
+log_pop_growth,Demographics,0.0,0.0,0.0,,0
+log_area,Public infrastructure,0.0,0.0,0.0,,0
+road_density,Public infrastructure,0.0,0.0,0.0,,0
+lights_per_km,Public infrastructure,0.0,0.0,0.0,,0
+lights_per_1k,Public infrastructure,0.0,0.16,0.16,,0
+parks_per_1k,Public infrastructure,0.0,0.4,0.4,,0
+park_m2_per_cap,Public infrastructure,0.0,0.0,0.0,,0
+lakes_per_km2,Public infrastructure,0.0,0.04,0.04,,0
+lake_share_area,Public infrastructure,0.0,0.02,0.02,,0
+playgrounds_per_1k,Public infrastructure,0.0,0.0,0.0,,0
+pg_m2_per_cap,Public infrastructure,0.0,0.0,0.0,,0
+schools_per_1k,Public infrastructure,0.0,0.06,0.06,,0
+police_stations,Public infrastructure,0.0,0.12,0.12,,0
+fire_station,Public infrastructure,0.0,0.74,0.74,,0
+bmtc_ttmc,Public infrastructure,0.0,0.14,0.14,,0
+busstops_per_km2,Public infrastructure,0.0,0.0,0.0,,0
+log_busroutes,Public infrastructure,0.0,0.02,0.02,,0
+waste_kg_cap,Solid waste,0.0,0.0,0.0,,0
+sweep_kg_cap,Solid waste,0.0,0.0,0.0,,0
+commwaste_kg_cap,Solid waste,0.0,0.0,0.0,,0
+vehicles_per_10k,Solid waste,0.08,0.0,0.08,vehicles_per_tonne,4
+vehicles_per_tonne,Solid waste,0.0,0.0,0.0,,0

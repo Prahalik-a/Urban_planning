@@ -1,0 +1,1240 @@
+{
+  "purpose": "Measure the leak of the earlier draft (synthetic rows made from all wards before the hold-out; owner's issues 1, 6 and 7). The project itself does not augment.",
+  "data": {
+    "n_wards": 198,
+    "n_features": 105,
+    "target": "wqs_2013",
+    "synthetic_rows_earlier_design": 210,
+    "synthetic_rows_per_method": {
+      "gaussian": 70,
+      "jitter": 70,
+      "mixup": 70
+    },
+    "wards_that_parent_a_synthetic_row": 154,
+    "median_nearest_ward_distance_robust_units": 8.955193
+  },
+  "a_holdouts": {
+    "protocol": "33 real wards held out (shuffle seed s = 0..99); the other wards split 80%/20% into training/validation (random_state 42): earlier_design splits the real wards together with the synthetic rows made from all wards (the draft); none and in_fold split the real wards identically, and in_fold adds synthetic rows made from the training wards only; models fitted on the training rows; test R^2 on the held-out real wards",
+    "n_seeds": 100,
+    "conditions": {
+      "earlier_design": "Earlier design: synthetic rows from all wards, made before the split",
+      "in_fold": "Synthetic rows from the training wards only (made after the hold-out and validation splits)",
+      "none": "No augmentation (the project)"
+    },
+    "models": {
+      "et_draft": "Extra trees (earlier draft: 200 trees, max depth 10)",
+      "ridge": "Ridge (the project's final model)"
+    },
+    "test_r2": {
+      "et_draft": {
+        "earlier_design": {
+          "n": 100,
+          "mean": 0.677873,
+          "sd": 0.100103,
+          "min": 0.378808,
+          "p05": 0.508999,
+          "q25": 0.617316,
+          "median": 0.687288,
+          "q75": 0.739109,
+          "p95": 0.822612,
+          "max": 0.890891,
+          "frac_seeds_r2_ge_reported_0.827": 0.04,
+          "test_rmse_median": 0.395822,
+          "test_spearman_median": 0.782936,
+          "train_r2_median": 0.953226
+        },
+        "in_fold": {
+          "n": 100,
+          "mean": 0.283465,
+          "sd": 0.168601,
+          "min": -0.446751,
+          "p05": 0.036656,
+          "q25": 0.175467,
+          "median": 0.301858,
+          "q75": 0.413821,
+          "p95": 0.506916,
+          "max": 0.549122,
+          "frac_seeds_r2_ge_reported_0.827": 0.0,
+          "test_rmse_median": 0.588596,
+          "test_spearman_median": 0.453888,
+          "train_r2_median": 0.971242
+        },
+        "none": {
+          "n": 100,
+          "mean": 0.273617,
+          "sd": 0.177444,
+          "min": -0.485157,
+          "p05": 0.02661,
+          "q25": 0.158262,
+          "median": 0.292595,
+          "q75": 0.408997,
+          "p95": 0.501129,
+          "max": 0.609501,
+          "frac_seeds_r2_ge_reported_0.827": 0.0,
+          "test_rmse_median": 0.586667,
+          "test_spearman_median": 0.429246,
+          "train_r2_median": 0.969153
+        }
+      },
+      "ridge": {
+        "earlier_design": {
+          "n": 100,
+          "mean": 0.351581,
+          "sd": 0.191092,
+          "min": -0.54714,
+          "p05": -0.01564,
+          "q25": 0.285889,
+          "median": 0.392117,
+          "q75": 0.461955,
+          "p95": 0.582669,
+          "max": 0.664457,
+          "frac_seeds_r2_ge_reported_0.827": 0.0,
+          "test_rmse_median": 0.54572,
+          "test_spearman_median": 0.55056,
+          "train_r2_median": 0.629758,
+          "ridge_alpha_median": 108.118075
+        },
+        "in_fold": {
+          "n": 100,
+          "mean": -0.76725,
+          "sd": 0.713642,
+          "min": -2.734629,
+          "p05": -2.160748,
+          "q25": -1.195134,
+          "median": -0.560772,
+          "q75": -0.245368,
+          "p95": 0.154521,
+          "max": 0.264257,
+          "frac_seeds_r2_ge_reported_0.827": 0.0,
+          "test_rmse_median": 0.914281,
+          "test_spearman_median": 0.275173,
+          "train_r2_median": 0.819387,
+          "ridge_alpha_median": 3.101169
+        },
+        "none": {
+          "n": 100,
+          "mean": 0.311264,
+          "sd": 0.141427,
+          "min": -0.298048,
+          "p05": 0.09742,
+          "q25": 0.257027,
+          "median": 0.32685,
+          "q75": 0.396798,
+          "p95": 0.504912,
+          "max": 0.566238,
+          "frac_seeds_r2_ge_reported_0.827": 0.0,
+          "test_rmse_median": 0.578502,
+          "test_spearman_median": 0.513037,
+          "train_r2_median": 0.48299,
+          "ridge_alpha_median": 556.881399
+        }
+      }
+    },
+    "seed42": {
+      "et_draft": {
+        "earlier_design": {
+          "test_r2": 0.822409,
+          "percentile_among_seeds": 95.0
+        },
+        "in_fold": {
+          "test_r2": 0.40477,
+          "percentile_among_seeds": 73.0
+        },
+        "none": {
+          "test_r2": 0.37522,
+          "percentile_among_seeds": 70.0
+        }
+      },
+      "ridge": {
+        "earlier_design": {
+          "test_r2": 0.462356,
+          "percentile_among_seeds": 76.0
+        },
+        "in_fold": {
+          "test_r2": -0.386278,
+          "percentile_among_seeds": 66.0
+        },
+        "none": {
+          "test_r2": 0.368794,
+          "percentile_among_seeds": 69.0
+        }
+      }
+    },
+    "paired": {
+      "et_draft": {
+        "earlier_design_minus_none": {
+          "n": 100,
+          "mean": 0.404256,
+          "sd": 0.146427,
+          "min": 0.106688,
+          "p05": 0.203303,
+          "q25": 0.293403,
+          "median": 0.376084,
+          "q75": 0.512651,
+          "p95": 0.618138,
+          "max": 0.91829,
+          "frac_seeds_positive": 1.0,
+          "wilcoxon_p": 0.0
+        },
+        "earlier_design_minus_in_fold": {
+          "n": 100,
+          "mean": 0.394408,
+          "sd": 0.138988,
+          "min": 0.09737,
+          "p05": 0.209762,
+          "q25": 0.284676,
+          "median": 0.370923,
+          "q75": 0.492311,
+          "p95": 0.641806,
+          "max": 0.879885,
+          "frac_seeds_positive": 1.0,
+          "wilcoxon_p": 0.0
+        },
+        "in_fold_minus_none": {
+          "n": 100,
+          "mean": 0.009848,
+          "sd": 0.037172,
+          "min": -0.126918,
+          "p05": -0.035291,
+          "q25": -0.013062,
+          "median": 0.009006,
+          "q75": 0.033474,
+          "p95": 0.070975,
+          "max": 0.12094,
+          "frac_seeds_positive": 0.57,
+          "wilcoxon_p": 0.009528
+        }
+      },
+      "ridge": {
+        "earlier_design_minus_none": {
+          "n": 100,
+          "mean": 0.040317,
+          "sd": 0.135844,
+          "min": -0.565832,
+          "p05": -0.227514,
+          "q25": 0.013114,
+          "median": 0.071894,
+          "q75": 0.112369,
+          "p95": 0.180047,
+          "max": 0.297335,
+          "frac_seeds_positive": 0.78,
+          "wilcoxon_p": 1.8e-05
+        },
+        "earlier_design_minus_in_fold": {
+          "n": 100,
+          "mean": 1.118832,
+          "sd": 0.697823,
+          "min": 0.013641,
+          "p05": 0.215239,
+          "q25": 0.567663,
+          "median": 0.900116,
+          "q75": 1.482444,
+          "p95": 2.449518,
+          "max": 3.088378,
+          "frac_seeds_positive": 1.0,
+          "wilcoxon_p": 0.0
+        },
+        "in_fold_minus_none": {
+          "n": 100,
+          "mean": -1.078515,
+          "sd": 0.689891,
+          "min": -2.982268,
+          "p05": -2.520947,
+          "q25": -1.484512,
+          "median": -0.848219,
+          "q75": -0.54752,
+          "p95": -0.180933,
+          "max": -0.038449,
+          "frac_seeds_positive": 0.0,
+          "wilcoxon_p": 0.0
+        }
+      }
+    },
+    "validation_split_leak": {
+      "et_draft": {
+        "earlier_design": {
+          "median_n_val": 75.0,
+          "median_n_val_related": 60.5,
+          "median_n_val_clean_real": 12.0,
+          "median_val_r2_all": 0.691437,
+          "median_val_r2_related": 0.804303,
+          "median_val_r2_clean_real": 0.278402,
+          "median_test_r2": 0.687288
+        },
+        "in_fold": {
+          "median_n_val": 33.0,
+          "median_n_val_related": 0.0,
+          "median_n_val_clean_real": 33.0,
+          "median_val_r2_all": 0.322768,
+          "median_val_r2_related": null,
+          "median_val_r2_clean_real": 0.322768,
+          "median_test_r2": 0.301858
+        },
+        "none": {
+          "median_n_val": 33.0,
+          "median_n_val_related": 0.0,
+          "median_n_val_clean_real": 33.0,
+          "median_val_r2_all": 0.292725,
+          "median_val_r2_related": null,
+          "median_val_r2_clean_real": 0.292725,
+          "median_test_r2": 0.292595
+        },
+        "seed42_earlier_design": {
+          "n_val": 75,
+          "n_val_related": 62,
+          "n_val_clean_real": 12,
+          "val_r2_all": 0.743299,
+          "val_r2_related": 0.839073,
+          "val_r2_clean_real": 0.193833
+        }
+      },
+      "ridge": {
+        "earlier_design": {
+          "median_n_val": 75.0,
+          "median_n_val_related": 60.5,
+          "median_n_val_clean_real": 12.0,
+          "median_val_r2_all": 0.322034,
+          "median_val_r2_related": 0.429815,
+          "median_val_r2_clean_real": 0.023201,
+          "median_test_r2": 0.392117
+        },
+        "in_fold": {
+          "median_n_val": 33.0,
+          "median_n_val_related": 0.0,
+          "median_n_val_clean_real": 33.0,
+          "median_val_r2_all": -0.664058,
+          "median_val_r2_related": null,
+          "median_val_r2_clean_real": -0.664058,
+          "median_test_r2": -0.560772
+        },
+        "none": {
+          "median_n_val": 33.0,
+          "median_n_val_related": 0.0,
+          "median_n_val_clean_real": 33.0,
+          "median_val_r2_all": 0.331589,
+          "median_val_r2_related": null,
+          "median_val_r2_clean_real": 0.331589,
+          "median_test_r2": 0.32685
+        },
+        "seed42_earlier_design": {
+          "n_val": 75,
+          "n_val_related": 62,
+          "n_val_clean_real": 12,
+          "val_r2_all": 0.40899,
+          "val_r2_related": 0.450654,
+          "val_r2_clean_real": 0.138341
+        }
+      }
+    }
+  },
+  "b_repeated_cv": {
+    "cv": "repeated 5-fold x 10 (seed 2026), the folds of scripts/02_benchmark.py; test wards are always real wards",
+    "conditions": {
+      "none": "No augmentation (the project)",
+      "in_fold": "Synthetic rows from the training wards only (made after the hold-out and validation splits)",
+      "in_fold_grouped": "Synthetic rows from the training wards only; tuning grouped by parent wards",
+      "earlier_design": "Earlier design: synthetic rows from all wards, made before the split"
+    },
+    "pooled": {
+      "et_draft": {
+        "earlier_design": {
+          "r2_mean": 0.696894,
+          "r2_sd": 0.006567,
+          "r2_ci95": [
+            0.612737,
+            0.76876
+          ],
+          "rmse": 0.393078,
+          "spearman": 0.804625,
+          "per_fold_r2_mean": 0.690957
+        },
+        "in_fold": {
+          "r2_mean": 0.312851,
+          "r2_sd": 0.031551,
+          "r2_ci95": [
+            0.168372,
+            0.422169
+          ],
+          "rmse": 0.591733,
+          "spearman": 0.423233,
+          "per_fold_r2_mean": 0.298145
+        },
+        "none": {
+          "r2_mean": 0.302884,
+          "r2_sd": 0.034496,
+          "r2_ci95": [
+            0.150779,
+            0.418182
+          ],
+          "rmse": 0.595987,
+          "spearman": 0.424993,
+          "per_fold_r2_mean": 0.28595
+        }
+      },
+      "ridge": {
+        "earlier_design": {
+          "r2_mean": 0.324998,
+          "r2_sd": 0.03282,
+          "r2_ci95": [
+            0.149157,
+            0.471085
+          ],
+          "rmse": 0.586464,
+          "spearman": 0.530059,
+          "per_fold_r2_mean": 0.306629,
+          "ridge_alpha_median": 82.272413
+        },
+        "in_fold": {
+          "r2_mean": -0.464456,
+          "r2_sd": 0.190504,
+          "r2_ci95": [
+            -0.859996,
+            -0.148162
+          ],
+          "rmse": 0.862373,
+          "spearman": 0.283104,
+          "per_fold_r2_mean": -0.530026,
+          "ridge_alpha_median": 5.355667
+        },
+        "in_fold_grouped": {
+          "r2_mean": 0.329603,
+          "r2_sd": 0.019383,
+          "r2_ci95": [
+            0.208875,
+            0.418357
+          ],
+          "rmse": 0.58456,
+          "spearman": 0.478009,
+          "per_fold_r2_mean": 0.315588,
+          "ridge_alpha_median": 1263.848203
+        },
+        "none": {
+          "r2_mean": 0.340795,
+          "r2_sd": 0.01697,
+          "r2_ci95": [
+            0.221259,
+            0.428504
+          ],
+          "rmse": 0.579672,
+          "spearman": 0.489994,
+          "per_fold_r2_mean": 0.326113,
+          "ridge_alpha_median": 556.881399
+        }
+      }
+    },
+    "tests": [
+      {
+        "model": "et_draft",
+        "a": "in_fold",
+        "b": "none",
+        "pooled_r2_diff": 0.009967,
+        "mean_diff_fold_r2": 0.012195,
+        "mean_diff_fold_mse": -0.005075,
+        "t": -0.545221,
+        "p": 0.588075,
+        "n_folds": 50,
+        "p_holm": 1.0,
+        "significant_5pct_holm": false
+      },
+      {
+        "model": "et_draft",
+        "a": "earlier_design",
+        "b": "none",
+        "pooled_r2_diff": 0.39401,
+        "mean_diff_fold_r2": 0.405007,
+        "mean_diff_fold_mse": -0.201035,
+        "t": -4.984972,
+        "p": 8e-06,
+        "n_folds": 50,
+        "p_holm": 4.1e-05,
+        "significant_5pct_holm": true
+      },
+      {
+        "model": "ridge",
+        "a": "in_fold",
+        "b": "none",
+        "pooled_r2_diff": -0.805251,
+        "mean_diff_fold_r2": -0.856139,
+        "mean_diff_fold_mse": 0.410711,
+        "t": 2.923031,
+        "p": 0.005233,
+        "n_folds": 50,
+        "p_holm": 0.020934,
+        "significant_5pct_holm": true
+      },
+      {
+        "model": "ridge",
+        "a": "in_fold_grouped",
+        "b": "none",
+        "pooled_r2_diff": -0.011192,
+        "mean_diff_fold_r2": -0.010524,
+        "mean_diff_fold_mse": 0.005713,
+        "t": 0.765923,
+        "p": 0.447396,
+        "n_folds": 50,
+        "p_holm": 1.0,
+        "significant_5pct_holm": false
+      },
+      {
+        "model": "ridge",
+        "a": "earlier_design",
+        "b": "none",
+        "pooled_r2_diff": -0.015797,
+        "mean_diff_fold_r2": -0.019484,
+        "mean_diff_fold_mse": 0.007945,
+        "t": 0.197674,
+        "p": 0.844118,
+        "n_folds": 50,
+        "p_holm": 1.0,
+        "significant_5pct_holm": false
+      }
+    ],
+    "ridge_none_max_abs_diff_vs_02_benchmark": 0.0
+  },
+  "c_model_selection_on_one_split": {
+    "k_models": 12,
+    "models": [
+      "null",
+      "growth_ols",
+      "core_outer",
+      "ridge",
+      "lasso",
+      "enet",
+      "pls",
+      "rf",
+      "et",
+      "gbr",
+      "stack",
+      "avg"
+    ],
+    "n_splits": 50,
+    "split": "each fold of the 10 x 5 CV is one single train/test split (~158 training / ~40 test wards)",
+    "definition": "optimism = best fold R^2 among the k models (the number one would report after choosing the model on that split) minus the same winner's mean fold R^2 over all 50 folds (like-for-like); also minus its pooled repeated-CV R^2 (the headline estimand)",
+    "best_single_split_r2": {
+      "n": 50,
+      "mean": 0.391326,
+      "sd": 0.092435,
+      "min": 0.126601,
+      "p05": 0.230088,
+      "q25": 0.357005,
+      "median": 0.393734,
+      "q75": 0.460723,
+      "p95": 0.536565,
+      "max": 0.548229
+    },
+    "winner_counts": {
+      "avg": 1,
+      "core_outer": 1,
+      "enet": 2,
+      "et": 8,
+      "gbr": 2,
+      "growth_ols": 7,
+      "lasso": 2,
+      "pls": 13,
+      "rf": 5,
+      "ridge": 1,
+      "stack": 8
+    },
+    "optimism_vs_winner_mean_fold_r2": {
+      "n": 50,
+      "mean": 0.072294,
+      "sd": 0.098271,
+      "min": -0.212267,
+      "p05": -0.106841,
+      "q25": 0.031153,
+      "median": 0.069334,
+      "q75": 0.144136,
+      "p95": 0.203014,
+      "max": 0.220647,
+      "frac_positive": 0.82
+    },
+    "optimism_vs_winner_pooled_cv_r2": {
+      "n": 50,
+      "mean": 0.056836,
+      "sd": 0.097629,
+      "min": -0.223941,
+      "p05": -0.120862,
+      "q25": 0.015977,
+      "median": 0.052619,
+      "q75": 0.12814,
+      "p95": 0.187554,
+      "max": 0.201089,
+      "frac_positive": 0.82
+    },
+    "best_minus_final_model_same_split": {
+      "n": 50,
+      "mean": 0.065213,
+      "sd": 0.045421,
+      "min": 0.0,
+      "p05": 0.003509,
+      "q25": 0.036125,
+      "median": 0.062805,
+      "q75": 0.081167,
+      "p95": 0.146981,
+      "max": 0.235575
+    },
+    "mean_fold_r2_by_model": {
+      "null": -0.02424,
+      "growth_ols": 0.25923,
+      "core_outer": 0.257099,
+      "ridge": 0.326113,
+      "lasso": 0.302226,
+      "enet": 0.32541,
+      "pls": 0.327582,
+      "rf": 0.338868,
+      "et": 0.342104,
+      "gbr": 0.307799,
+      "stack": 0.331692,
+      "avg": 0.339618
+    },
+    "pooled_cv_r2_by_model": {
+      "null": -0.00846,
+      "growth_ols": 0.274626,
+      "core_outer": 0.268975,
+      "ridge": 0.340795,
+      "lasso": 0.315737,
+      "enet": 0.339483,
+      "pls": 0.347141,
+      "rf": 0.350542,
+      "et": 0.354346,
+      "gbr": 0.322505,
+      "stack": 0.347888,
+      "avg": 0.353488
+    },
+    "frac_splits_best_ge_0.5": 0.1,
+    "frac_splits_best_ge_reported_0.827": 0.0
+  },
+  "d_near_copies": {
+    "space": "project features, RobustScaler fitted on all 198 wards (the space the draft augmented in), Euclidean distance divided by the median nearest-neighbour distance between real wards",
+    "median_nearest_ward_distance": 8.955193,
+    "near_copy_threshold_rel": 0.439745,
+    "near_copy_definition": "a synthetic training row closer to the test ward than the two closest distinct real wards are to each other (0.440 x the median distance); n_synthetic_within_<t>: closer than t x the median distance (t = 0.05 is the paper's E3 definition)",
+    "per_holdout": {
+      "earlier_design": {
+        "n_train_synthetic": {
+          "n": 100,
+          "mean": 175.0,
+          "sd": 0.0,
+          "min": 175.0,
+          "p05": 175.0,
+          "q25": 175.0,
+          "median": 175.0,
+          "q75": 175.0,
+          "p95": 175.0,
+          "max": 175.0
+        },
+        "n_near_copy": {
+          "n": 100,
+          "mean": 20.69,
+          "sd": 2.695657,
+          "min": 13.0,
+          "p05": 15.95,
+          "q25": 19.0,
+          "median": 21.0,
+          "q75": 22.0,
+          "p95": 24.05,
+          "max": 29.0
+        },
+        "n_nearest_is_own_synthetic": {
+          "n": 100,
+          "mean": 21.94,
+          "sd": 2.581285,
+          "min": 15.0,
+          "p05": 17.0,
+          "q25": 21.0,
+          "median": 22.0,
+          "q75": 23.0,
+          "p95": 25.05,
+          "max": 30.0
+        },
+        "n_test_wards_parent_of_train_synthetic": {
+          "n": 100,
+          "mean": 23.59,
+          "sd": 2.331579,
+          "min": 17.0,
+          "p05": 19.0,
+          "q25": 22.0,
+          "median": 24.0,
+          "q75": 25.0,
+          "p95": 27.05,
+          "max": 30.0
+        },
+        "n_train_synthetic_with_test_dominant_parent": {
+          "n": 100,
+          "mean": 29.9,
+          "sd": 4.632995,
+          "min": 16.0,
+          "p05": 22.95,
+          "q25": 27.0,
+          "median": 30.0,
+          "q75": 33.0,
+          "p95": 37.0,
+          "max": 42.0
+        },
+        "median_nn_rel_any": {
+          "n": 100,
+          "mean": 0.145617,
+          "sd": 0.137729,
+          "min": 0.041963,
+          "p05": 0.081973,
+          "q25": 0.089943,
+          "median": 0.094522,
+          "q75": 0.100046,
+          "p95": 0.518265,
+          "max": 0.65806
+        },
+        "median_nn_rel_real": {
+          "n": 100,
+          "mean": 1.02852,
+          "sd": 0.104683,
+          "min": 0.784425,
+          "p05": 0.870836,
+          "q25": 0.947065,
+          "median": 1.010375,
+          "q75": 1.0915,
+          "p95": 1.23647,
+          "max": 1.245201
+        },
+        "n_synthetic_within_0.05": {
+          "n": 100,
+          "mean": 9.94,
+          "sd": 2.643154,
+          "min": 4.0,
+          "p05": 5.95,
+          "q25": 8.0,
+          "median": 10.0,
+          "q75": 11.25,
+          "p95": 14.05,
+          "max": 18.0
+        },
+        "n_synthetic_within_0.1": {
+          "n": 100,
+          "mean": 17.96,
+          "sd": 2.597279,
+          "min": 11.0,
+          "p05": 14.0,
+          "q25": 16.0,
+          "median": 18.0,
+          "q75": 19.25,
+          "p95": 22.0,
+          "max": 26.0
+        },
+        "n_synthetic_within_0.25": {
+          "n": 100,
+          "mean": 19.63,
+          "sd": 2.76579,
+          "min": 12.0,
+          "p05": 15.0,
+          "q25": 18.0,
+          "median": 20.0,
+          "q75": 21.0,
+          "p95": 23.0,
+          "max": 28.0
+        }
+      },
+      "in_fold": {
+        "n_train_synthetic": {
+          "n": 100,
+          "mean": 210.0,
+          "sd": 0.0,
+          "min": 210.0,
+          "p05": 210.0,
+          "q25": 210.0,
+          "median": 210.0,
+          "q75": 210.0,
+          "p95": 210.0,
+          "max": 210.0
+        },
+        "n_near_copy": {
+          "n": 100,
+          "mean": 0.09,
+          "sd": 0.287623,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 1.0,
+          "max": 1.0
+        },
+        "n_nearest_is_own_synthetic": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_test_wards_parent_of_train_synthetic": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_train_synthetic_with_test_dominant_parent": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "median_nn_rel_any": {
+          "n": 100,
+          "mean": 0.996214,
+          "sd": 0.098164,
+          "min": 0.790645,
+          "p05": 0.861097,
+          "q25": 0.928937,
+          "median": 0.992776,
+          "q75": 1.05116,
+          "p95": 1.190757,
+          "max": 1.261402
+        },
+        "median_nn_rel_real": {
+          "n": 100,
+          "mean": 1.022892,
+          "sd": 0.103172,
+          "min": 0.817249,
+          "p05": 0.881104,
+          "q25": 0.940956,
+          "median": 1.010166,
+          "q75": 1.083457,
+          "p95": 1.217627,
+          "max": 1.29189
+        },
+        "n_synthetic_within_0.05": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_synthetic_within_0.1": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_synthetic_within_0.25": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      },
+      "none": {
+        "n_train_synthetic": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_near_copy": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_nearest_is_own_synthetic": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_test_wards_parent_of_train_synthetic": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_train_synthetic_with_test_dominant_parent": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "median_nn_rel_any": {
+          "n": 100,
+          "mean": 1.022892,
+          "sd": 0.103172,
+          "min": 0.817249,
+          "p05": 0.881104,
+          "q25": 0.940956,
+          "median": 1.010166,
+          "q75": 1.083457,
+          "p95": 1.217627,
+          "max": 1.29189
+        },
+        "median_nn_rel_real": {
+          "n": 100,
+          "mean": 1.022892,
+          "sd": 0.103172,
+          "min": 0.817249,
+          "p05": 0.881104,
+          "q25": 0.940956,
+          "median": 1.010166,
+          "q75": 1.083457,
+          "p95": 1.217627,
+          "max": 1.29189
+        },
+        "n_synthetic_within_0.05": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_synthetic_within_0.1": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "n_synthetic_within_0.25": {
+          "n": 100,
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "p05": 0.0,
+          "q25": 0.0,
+          "median": 0.0,
+          "q75": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "seed42": {
+      "earlier_design": {
+        "n_train_synthetic": 175,
+        "n_near_copy": 25,
+        "n_nearest_is_own_synthetic": 27,
+        "n_test_wards_parent_of_train_synthetic": 28,
+        "n_train_synthetic_with_test_dominant_parent": 35,
+        "median_nn_rel_any": 0.089488,
+        "median_nn_rel_real": 1.146933,
+        "n_synthetic_within_0.05": 10,
+        "n_synthetic_within_0.1": 22,
+        "n_synthetic_within_0.25": 24
+      },
+      "in_fold": {
+        "n_train_synthetic": 210,
+        "n_near_copy": 0,
+        "n_nearest_is_own_synthetic": 0,
+        "n_test_wards_parent_of_train_synthetic": 0,
+        "n_train_synthetic_with_test_dominant_parent": 0,
+        "median_nn_rel_any": 0.957169,
+        "median_nn_rel_real": 1.108091,
+        "n_synthetic_within_0.05": 0,
+        "n_synthetic_within_0.1": 0,
+        "n_synthetic_within_0.25": 0
+      },
+      "none": {
+        "n_train_synthetic": 0,
+        "n_near_copy": 0,
+        "n_nearest_is_own_synthetic": 0,
+        "n_test_wards_parent_of_train_synthetic": 0,
+        "n_train_synthetic_with_test_dominant_parent": 0,
+        "median_nn_rel_any": 1.108091,
+        "median_nn_rel_real": 1.108091,
+        "n_synthetic_within_0.05": 0,
+        "n_synthetic_within_0.1": 0,
+        "n_synthetic_within_0.25": 0
+      }
+    },
+    "spearman_n_near_copy_vs_et_test_r2_earlier_design": {
+      "rho": 0.3567,
+      "p": 0.00027
+    },
+    "test_ward_errors": {
+      "et_draft": {
+        "n_test_instances": 3300,
+        "n_with_near_copy": 2069,
+        "median_abs_err_earlier_design_with_near_copy": 0.105589,
+        "median_abs_err_earlier_design_without_near_copy": 0.405228,
+        "median_abs_err_no_augmentation_same_wards_with_near_copy": 0.386959,
+        "median_abs_err_no_augmentation_same_wards_without_near_copy": 0.394032
+      },
+      "ridge": {
+        "n_test_instances": 3300,
+        "n_with_near_copy": 2069,
+        "median_abs_err_earlier_design_with_near_copy": 0.297773,
+        "median_abs_err_earlier_design_without_near_copy": 0.50099,
+        "median_abs_err_no_augmentation_same_wards_with_near_copy": 0.354431,
+        "median_abs_err_no_augmentation_same_wards_without_near_copy": 0.413355
+      }
+    }
+  },
+  "key_findings": [
+    "Extra trees, draft protocol, 100 hold-outs: median test R^2 0.69 (IQR 0.62-0.74) with synthetic rows made before the split, 0.30 with synthetic rows from the training wards only, 0.29 without augmentation.",
+    "The draft's split (seed 42) gives 0.822 under its own design, the 95th percentile of the 100 hold-outs; 4% of hold-outs reach the reported 0.827.",
+    "Repeated 10 x 5 CV, extra trees: 0.70 with the earlier design vs 0.30 without augmentation (Holm p = 4e-05); in-fold augmentation 0.31 (difference +0.010, Holm p = 1).",
+    "Ridge (project): without augmentation 0.341 (= the benchmark). In-fold augmentation with its usual leave-one-out tuning -0.46: near-copies make almost no regularisation look best (median alpha 5 vs 557). With tuning grouped by parent ward 0.330 (Holm p = 1): no gain over no augmentation.",
+    "Extra trees, hold-outs, synthetic rows from the training wards only vs no augmentation on the same real training wards: median difference +0.009 R^2 (positive in 57% of the hold-outs, Wilcoxon p = 0.0095).",
+    "Ridge (project) under the draft's hold-out protocol: median 0.39 with the earlier design vs 0.33 without augmentation; the tuned ridge memorises less than the trees, and the synthetic rows also mislead its tuning.",
+    "Near-copies (earlier design): in a typical hold-out 21 of the 33 test wards have a synthetic training row closer to them than any two real wards are to each other, and for 22 the nearest training row is a copy of the ward itself (median distance 0.09 vs 1.01 to the nearest real ward, in units of the typical distance between neighbouring wards).",
+    "Extra trees' median absolute error on test wards with a near-copy: 0.11 WQS points (the same wards without augmentation: 0.39); on wards without one: 0.41.",
+    "The draft's validation split leaked too: a median 60 of its 75 validation rows share a parent ward with a training row (extra trees R^2 0.80 on those, 0.28 on the 12 unrelated real wards).",
+    "Choosing the best of the project's 12 models on one split: the best single-split R^2 has median 0.39, on average +0.072 above the winner's own repeated-CV value (positive in 82% of splits); the pre-declared ridge wins only 1 of 50 splits although no model is detectably better than it."
+  ],
+  "comparison_with_paper": {
+    "paper_e3_reference": {
+      "features": "earlier draft's dataset_model_ready.csv (124 columns selected with the target on all 198 wards, RobustScaler fitted on all wards)",
+      "ridge_variant": "Ridge(alpha=10) on robust-scaled features (the draft's ridge)",
+      "holdout_median_test_r2": {
+        "et_draft": {
+          "earlier_design": 0.691,
+          "in_fold": 0.3313,
+          "none": 0.3048
+        },
+        "ridge": {
+          "earlier_design": 0.3713,
+          "in_fold": -0.0946,
+          "none": -0.0708
+        }
+      },
+      "holdout_iqr_test_r2": {
+        "et_draft": {
+          "earlier_design": [
+            0.6185,
+            0.7376
+          ],
+          "in_fold": [
+            0.222,
+            0.4179
+          ],
+          "none": [
+            0.1935,
+            0.3884
+          ]
+        },
+        "ridge": {
+          "earlier_design": [
+            0.2747,
+            0.4776
+          ],
+          "in_fold": [
+            -0.3237,
+            0.0514
+          ],
+          "none": [
+            -0.3005,
+            0.092
+          ]
+        }
+      },
+      "seed42_test_r2": {
+        "et_draft": {
+          "earlier_design": 0.8234,
+          "in_fold": 0.3831,
+          "none": 0.3693
+        },
+        "ridge": {
+          "earlier_design": 0.5135,
+          "in_fold": 0.0885,
+          "none": 0.1603
+        }
+      },
+      "seed42_percentile_earlier_design": {
+        "et_draft": 97.0,
+        "ridge": 85.0
+      },
+      "cv_pooled_r2": {
+        "et_draft": {
+          "none": 0.3091,
+          "in_fold": 0.319,
+          "earlier_design": 0.7131
+        },
+        "ridge": {
+          "none": -0.0556,
+          "in_fold": -0.2173,
+          "earlier_design": 0.4101
+        }
+      },
+      "best_of_11_optimism_mean": 0.0655,
+      "best_of_11_definition": "best test R^2 of the draft's 11 regressors on 200 random 80/20 splits minus the winner's per-fold 10 x 5 CV R^2",
+      "seed42_n_test_wards_with_synthetic_near_copy": 9,
+      "seed42_median_nn_rel_earlier_design": 0.0899,
+      "holdout_median_n_near_copy_per_33": 10.0
+    },
+    "numbers": {
+      "et_draft": {
+        "holdout_median_earlier_design": {
+          "here": 0.687288,
+          "paper_e3": 0.691,
+          "difference": -0.003712
+        },
+        "cv_pooled_earlier_design": {
+          "here": 0.696894,
+          "paper_e3": 0.7131,
+          "difference": -0.016206
+        },
+        "holdout_median_in_fold": {
+          "here": 0.301858,
+          "paper_e3": 0.3313,
+          "difference": -0.029442
+        },
+        "cv_pooled_in_fold": {
+          "here": 0.312851,
+          "paper_e3": 0.319,
+          "difference": -0.006149
+        },
+        "holdout_median_none": {
+          "here": 0.292595,
+          "paper_e3": 0.3048,
+          "difference": -0.012205
+        },
+        "cv_pooled_none": {
+          "here": 0.302884,
+          "paper_e3": 0.3091,
+          "difference": -0.006216
+        },
+        "seed42_earlier_design": {
+          "here": 0.822409,
+          "paper_e3": 0.8234,
+          "percentile_here": 95.0,
+          "percentile_paper_e3": 97.0
+        }
+      },
+      "ridge": {
+        "holdout_median_earlier_design": {
+          "here": 0.392117,
+          "paper_e3": 0.3713,
+          "difference": 0.020817
+        },
+        "cv_pooled_earlier_design": {
+          "here": 0.324998,
+          "paper_e3": 0.4101,
+          "difference": -0.085102
+        },
+        "holdout_median_in_fold": {
+          "here": -0.560772,
+          "paper_e3": -0.0946,
+          "difference": -0.466172
+        },
+        "cv_pooled_in_fold": {
+          "here": -0.464456,
+          "paper_e3": -0.2173,
+          "difference": -0.247156
+        },
+        "holdout_median_none": {
+          "here": 0.32685,
+          "paper_e3": -0.0708,
+          "difference": 0.39765
+        },
+        "cv_pooled_none": {
+          "here": 0.340795,
+          "paper_e3": -0.0556,
+          "difference": 0.396395
+        },
+        "seed42_earlier_design": {
+          "here": 0.462356,
+          "paper_e3": 0.5135,
+          "percentile_here": 76.0,
+          "percentile_paper_e3": 85.0
+        }
+      }
+    },
+    "best_of_k_optimism_mean": {
+      "here": 0.072294,
+      "paper_e3": 0.0655
+    },
+    "what_is_the_same": "198 wards, hold-out seeds 0-99 (seed 42 gives the same 33 test wards), the draft's hold-out/validation protocol, the draft's augmentation (70 + 70 + 70 rows, seeds 1-3; bit-identical to sir_pipeline.py, tests/test_augmentation.py) and extra-trees settings",
+    "what_differs": [
+      "Features: here the project's 105 documented, target-free features (raw units; robust-scaled only to set the noise scale); E3 used the draft's dataset_model_ready.csv (124 columns kept because they correlated with the target on all 198 wards, robust-scaled on all wards).",
+      "Target: here the official Databook WQS 2013 (ward 1 = 3.63); E3's leakage run used the draft's score column (ward 1 = 3.36).",
+      "Ridge: here the project's ridge (standardised, alpha tuned by RidgeCV); E3 used the draft's Ridge(alpha=10). The ridge rows are therefore not comparable one to one: the draft's ridge overfits its 124 columns (E3 'none' median below 0), the tuned ridge does not, but its tuning is itself fooled by synthetic rows (see b_repeated_cv, ridge_alpha_median).",
+      "Selection optimism: here the project's 12 models on the 50 folds of the 10 x 5 CV (~40 test wards); E3 used the draft's 11 regressors on 200 random 80/20 splits.",
+      "In-fold hold-out condition: here the 165 working wards are split into training and validation wards first and synthetic rows are made from the training wards only, so in_fold and none fit on the same real wards; E3's 'clean' condition made them from all 165 working wards before the validation split, which let copies of the validation wards into training and inflated its gain over no augmentation."
+    ],
+    "reproduction_check": "Checked once outside this repository (the draft's matrix is not part of the release): earlier_draft_augment(space='as_given') applied to the draft's dataset_model_ready.csv and score column, with this script's hold-out protocol and extra trees, gives E3's seed-42 test R^2 exactly (0.823387 with augmentation before the split, 0.369281 without)."
+  },
+  "quick_mode": false,
+  "generated_by": "scripts/03_leakage_demo.py (wardq.augmentation; wardq.validation)",
+  "fingerprint": {
+    "data/processed/ward_features.csv": "f246bc42cac9e6a6de7b18a4405d8fc524827e82917b6f2a3feea45db6c1b341",
+    "data/processed/wards.csv": "4906832188c27f2e1c4256cbf088155fa73abc1f1f3fffeabf4a17fe6f43ff9f",
+    "results/benchmark.csv": "f8d12423ccd35ad7a59da86158b17464b6dd668233e6360f0ae53c077b4202ea",
+    "results/oof_predictions.csv": "cc8b7730ea23da38d93ed709dda6763656ddc01bba36f279e890b69b4260a6bb",
+    "scripts/03_leakage_demo.py": "2500808daaa24c2e731ade008885cc7b5e4cba2496b9a4fea949ee3804379185",
+    "src/wardq/augmentation.py": "d4b925f41e1893d2e886c11e7845abf60bb5322b8062f8085c787280a0a991cb",
+    "src/wardq/config.py": "cf7221f7aa01c12a272cfe6589c7e59274d44d5ec4b3c3d22148bf801a9886eb",
+    "src/wardq/data.py": "67538f9eda31a91f595bcb3b0c212ea0f05429fce8b12de6122524d32fff565b",
+    "src/wardq/features.py": "4c42451cc7655073913d05a453fd43ff549d83f0f5c13272750f6e93e7f003d9",
+    "src/wardq/models.py": "090d99e10c4b82d6fd355a21f281a4f01f9e958bbae1474668b455f7ccd0c18f",
+    "src/wardq/validation.py": "1a5b259f2d28f2eec7fa78760f5a46f4477f62f1a978b933e4d2fb12c5f74a64"
+  }
+}

@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Re-computable caches (scripts re-create them; keyed by data, code and package versions)
+results/cache/
+catboost_info/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

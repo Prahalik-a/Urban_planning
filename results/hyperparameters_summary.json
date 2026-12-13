@@ -1,0 +1,383 @@
+{
+  "null": {
+    "selected": {
+      "constant": {
+        "median": 4.359747,
+        "q25": 4.346472,
+        "q75": 4.367078,
+        "min": 4.301519,
+        "max": 4.410314
+      }
+    }
+  },
+  "growth_ols": {
+    "selected": {
+      "intercept": {
+        "median": 4.715275,
+        "q25": 4.698878,
+        "q75": 4.735001,
+        "min": 4.652962,
+        "max": 4.777161
+      },
+      "slope": {
+        "median": -1.036258,
+        "q25": -1.077627,
+        "q75": -0.992454,
+        "min": -1.160565,
+        "max": -0.895843
+      }
+    }
+  },
+  "core_outer": {
+    "selected": {
+      "mean_outer_0": {
+        "median": 4.624502,
+        "q25": 4.606486,
+        "q75": 4.638876,
+        "min": 4.591009,
+        "max": 4.691215
+      },
+      "mean_outer_1": {
+        "median": 3.827573,
+        "q25": 3.790441,
+        "q75": 3.844316,
+        "min": 3.727358,
+        "max": 3.894615
+      }
+    }
+  },
+  "ridge": {
+    "selected": {
+      "alpha": {
+        "322.4590545296398": 1,
+        "423.75871606040636": 4,
+        "556.8813990945267": 26,
+        "731.8242219076182": 19
+      }
+    },
+    "grid_boundary": {
+      "alpha": {
+        "grid": [
+          0.01,
+          100000.0
+        ],
+        "share_at_lower_end": 0.0,
+        "share_at_upper_end": 0.0,
+        "lower_end_is_smallest_possible_value": false,
+        "upper_end_is_largest_possible_value": false
+      }
+    }
+  },
+  "lasso": {
+    "selected": {
+      "alpha": {
+        "median": 0.075956,
+        "q25": 0.061739,
+        "q75": 0.09378,
+        "min": 0.044386,
+        "max": 0.135985
+      },
+      "alpha_path_position": {
+        "inside": 50
+      },
+      "n_nonzero": {
+        "median": 12.0,
+        "q25": 9.25,
+        "q75": 14.0,
+        "min": 5.0,
+        "max": 20.0
+      }
+    },
+    "grid_boundary": {
+      "alpha_path": {
+        "note": "alpha chosen on the estimator's own path (LassoCV/ElasticNetCV)",
+        "share_at_inside": 1.0
+      }
+    }
+  },
+  "enet": {
+    "selected": {
+      "alpha": {
+        "median": 2.138527,
+        "q25": 1.081696,
+        "q75": 2.417044,
+        "min": 0.0973,
+        "max": 3.078107
+      },
+      "alpha_path_position": {
+        "inside": 50
+      },
+      "l1_ratio": {
+        "0.01": 35,
+        "0.05": 5,
+        "0.1": 6,
+        "0.3": 1,
+        "0.9": 3
+      },
+      "n_nonzero": {
+        "median": 67.5,
+        "q25": 35.25,
+        "q75": 71.0,
+        "min": 9.0,
+        "max": 79.0
+      }
+    },
+    "grid_boundary": {
+      "l1_ratio": {
+        "grid": [
+          0.01,
+          0.05,
+          0.1,
+          0.3,
+          0.5,
+          0.7,
+          0.9,
+          1.0
+        ],
+        "share_at_lower_end": 0.7,
+        "share_at_upper_end": 0.0,
+        "lower_end_is_smallest_possible_value": false,
+        "upper_end_is_largest_possible_value": true,
+        "note": "l1_ratio -> 0 is ridge regression, which is benchmarked separately; an optimum at the lower end means elastic net prefers an almost pure ridge penalty"
+      },
+      "alpha_path": {
+        "note": "alpha chosen on the estimator's own path (LassoCV/ElasticNetCV)",
+        "share_at_inside": 1.0
+      }
+    }
+  },
+  "pls": {
+    "selected": {
+      "inner_cv_rmse": {
+        "median": 0.574628,
+        "q25": 0.561709,
+        "q75": 0.58484,
+        "min": 0.514473,
+        "max": 0.596459
+      },
+      "n_components": {
+        "1": 46,
+        "2": 4
+      }
+    },
+    "grid_boundary": {
+      "n_components": {
+        "grid": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          6.0,
+          8.0
+        ],
+        "share_at_lower_end": 0.92,
+        "share_at_upper_end": 0.0,
+        "lower_end_is_smallest_possible_value": true,
+        "upper_end_is_largest_possible_value": false
+      }
+    }
+  },
+  "rf": {
+    "selected": {
+      "inner_cv_rmse": {
+        "median": 0.564209,
+        "q25": 0.552886,
+        "q75": 0.581823,
+        "min": 0.509409,
+        "max": 0.599549
+      },
+      "max_features": {
+        "0.02": 5,
+        "0.05": 18,
+        "0.1": 22,
+        "0.2": 3,
+        "0.33": 2
+      },
+      "min_samples_leaf": {
+        "1": 22,
+        "10": 5,
+        "3": 15,
+        "6": 8
+      }
+    },
+    "grid_boundary": {
+      "max_features": {
+        "grid": [
+          0.01,
+          0.02,
+          0.05,
+          0.1,
+          0.2,
+          0.33
+        ],
+        "share_at_lower_end": 0.0,
+        "share_at_upper_end": 0.04,
+        "lower_end_is_smallest_possible_value": true,
+        "upper_end_is_largest_possible_value": false
+      },
+      "min_samples_leaf": {
+        "grid": [
+          1.0,
+          3.0,
+          6.0,
+          10.0,
+          15.0
+        ],
+        "share_at_lower_end": 0.44,
+        "share_at_upper_end": 0.0,
+        "lower_end_is_smallest_possible_value": true,
+        "upper_end_is_largest_possible_value": false
+      }
+    }
+  },
+  "et": {
+    "selected": {
+      "inner_cv_rmse": {
+        "median": 0.562288,
+        "q25": 0.549239,
+        "q75": 0.580542,
+        "min": 0.503812,
+        "max": 0.595378
+      },
+      "max_features": {
+        "0.02": 7,
+        "0.05": 9,
+        "0.1": 10,
+        "0.2": 16,
+        "0.33": 8
+      },
+      "min_samples_leaf": {
+        "1": 21,
+        "10": 8,
+        "3": 14,
+        "6": 7
+      }
+    },
+    "grid_boundary": {
+      "max_features": {
+        "grid": [
+          0.01,
+          0.02,
+          0.05,
+          0.1,
+          0.2,
+          0.33
+        ],
+        "share_at_lower_end": 0.0,
+        "share_at_upper_end": 0.16,
+        "lower_end_is_smallest_possible_value": true,
+        "upper_end_is_largest_possible_value": false
+      },
+      "min_samples_leaf": {
+        "grid": [
+          1.0,
+          3.0,
+          6.0,
+          10.0,
+          15.0
+        ],
+        "share_at_lower_end": 0.42,
+        "share_at_upper_end": 0.0,
+        "lower_end_is_smallest_possible_value": true,
+        "upper_end_is_largest_possible_value": false
+      }
+    }
+  },
+  "gbr": {
+    "selected": {
+      "inner_cv_rmse": {
+        "median": 0.579005,
+        "q25": 0.562802,
+        "q75": 0.593594,
+        "min": 0.522417,
+        "max": 0.620321
+      },
+      "learning_rate": {
+        "0.005": 6,
+        "0.01": 42,
+        "0.03": 2
+      },
+      "max_depth": {
+        "1": 39,
+        "2": 7,
+        "3": 4
+      }
+    },
+    "grid_boundary": {
+      "learning_rate": {
+        "grid": [
+          0.005,
+          0.01,
+          0.03
+        ],
+        "share_at_lower_end": 0.12,
+        "share_at_upper_end": 0.04,
+        "lower_end_is_smallest_possible_value": false,
+        "upper_end_is_largest_possible_value": false
+      },
+      "max_depth": {
+        "grid": [
+          1.0,
+          2.0,
+          3.0
+        ],
+        "share_at_lower_end": 0.78,
+        "share_at_upper_end": 0.08,
+        "lower_end_is_smallest_possible_value": true,
+        "upper_end_is_largest_possible_value": false
+      }
+    }
+  },
+  "stack": {
+    "selected": {
+      "meta_intercept": {
+        "median": 0.045836,
+        "q25": -0.056793,
+        "q75": 0.146659,
+        "min": -0.387999,
+        "max": 0.399715
+      },
+      "pls_n_components": {
+        "1": 46,
+        "2": 4
+      },
+      "ridge_alpha": {
+        "322.4590545296398": 1,
+        "423.75871606040636": 4,
+        "556.8813990945267": 26,
+        "731.8242219076182": 19
+      },
+      "weight_et": {
+        "median": 0.522035,
+        "q25": 0.352047,
+        "q75": 0.65111,
+        "min": 0.082919,
+        "max": 1.087552
+      },
+      "weight_pls": {
+        "median": 0.449756,
+        "q25": 0.341809,
+        "q75": 0.577981,
+        "min": 0.0,
+        "max": 0.810875
+      },
+      "weight_ridge": {
+        "0.0": 46,
+        "0.24126692651873416": 1,
+        "0.37962356727630286": 1,
+        "0.7940133536545377": 1,
+        "0.9634037369895003": 1
+      }
+    }
+  },
+  "avg": {
+    "selected": {
+      "ridge_alpha": {
+        "322.4590545296398": 1,
+        "423.75871606040636": 4,
+        "556.8813990945267": 26,
+        "731.8242219076182": 19
+      }
+    }
+  }
+}
