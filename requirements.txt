@@ -1,4 +1,4 @@
-# Exact versions used to produce every result, figure and the saved model (Python 3.13.9).
+# Exact versions used to produce every result, figure and the saved model (Python 3.13.11).
 # The saved model (models/final_model.joblib) is only loaded with these versions; after an upgrade,
 # run  python scripts/05_train_final_model.py  (wardq.models.load_final_model tells you so).
 numpy==2.3.5

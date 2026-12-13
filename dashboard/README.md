@@ -109,11 +109,22 @@ The dashboard also avoids these problems of the earlier versions:
 
 ## Publishing (Streamlit Community Cloud)
 
-1. Push the repository to GitHub, including `results/`, `models/` and `data/`. The `results/cache/`
-   folder is not needed.
-2. Create the app with main file `dashboard/app.py` and Python 3.13. The platform installs
-   `dashboard/requirements.txt` and reads `.streamlit/config.toml` from the repository root.
-3. Usage statistics are switched off in `.streamlit/config.toml`.
+- [ ] **Push the files.** `results/`, `models/` and `data/` are needed. `results/cache/` is not.
+- [ ] **Repository:** `Prahalik-a/Urban_planning` (private).
+- [ ] **Branch:** `main`.
+- [ ] **Main file:** `dashboard/app.py`. The platform installs `dashboard/requirements.txt`, which
+      sits next to it, and reads `.streamlit/config.toml` from the repository root. Usage statistics
+      are off there.
+- [ ] **Python:** pick **3.13** in Advanced settings; the default is 3.12 (see the note below).
+- [ ] **Private app:** keep it private. The app follows the repository, so a private repository gives
+      a private app. Only invited viewers can open it, and you get one private app per account.
+- [ ] **Licence:** confirm the Janaagraha Databook terms in `data/LICENCES.md` before you make the app
+      public.
+
+**Choose Python 3.13.** Community Cloud defaults to Python 3.12. Pick 3.13 in Advanced settings when
+you create the app. The saved model records Python 3.13 and the versions of numpy, pandas,
+scikit-learn, scipy and joblib; with another minor version, `wardq.models.check_model_card` stops the
+app and asks for a retrain. The Python version cannot be changed after deploy.
 
 The map uses no tile server and needs no API key: the ward polygons are sent with the page. In a
 test run, the browser made no requests outside the app's own server.
