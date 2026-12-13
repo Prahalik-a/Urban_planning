@@ -22,7 +22,7 @@ from streamlit.testing.v1 import AppTest
 from conftest import ROOT, require_artefact
 
 APP = ROOT / "dashboard" / "app.py"
-PAGES = ("Map", "Ward profile", "Diagnostics", "What-if", "Compare wards", "Rankings", "About")
+PAGES = ("Maps", "Map", "Ward profile", "Diagnostics", "What-if", "Compare wards", "Rankings", "About")
 WARDS = (1, 6, 168)
 TIMEOUT = 180
 
@@ -115,6 +115,15 @@ def test_every_page_renders_without_error(shared_app, ward):
         at = goto(shared_app, ward, page)
         assert not at.error, f"ward {ward}, page {page}: {[e.value for e in at.error]}"
         assert at.header, f"page {page} has no header"
+
+
+def test_maps_page_is_first_and_renders_five_front_maps(shared_app):
+    at = goto(shared_app, 1, "Maps")
+    assert not at.error, [e.value for e in at.error]
+    assert [h.value for h in at.header] == ["Maps"]
+    assert [h.value for h in at.subheader] == ["Water, 2013", "Environment, 2013", "Sanitation, 2013",
+                                              "Mobility, 2013", "Amenities, 2013"]
+    assert "Ward boundaries: DataMeet" in " ".join(str(c.value) for c in at.caption)
 
 
 def test_ward_pages_render_for_every_ward(shared_app, data):

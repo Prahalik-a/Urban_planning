@@ -5,7 +5,7 @@ Run from the repository root:
 
     streamlit run dashboard/app.py
 
-Pages: Map, Ward profile, Diagnostics, What-if, Compare wards, Rankings, About.
+Pages: Maps, Map, Ward profile, Diagnostics, What-if, Compare wards, Rankings, About.
 
 The dashboard only READS artefacts written by the numbered scripts; it never re-estimates
 anything, so every number it shows can be traced to a file:
@@ -68,7 +68,7 @@ from wardq.validation import read_result_csv  # noqa: E402
 # Constants
 # --------------------------------------------------------------------------------------------------
 APP_TITLE = "Bengaluru ward quality"
-PAGES = ("Map", "Ward profile", "Diagnostics", "What-if", "Compare wards", "Rankings", "About")
+PAGES = ("Maps", "Map", "Ward profile", "Diagnostics", "What-if", "Compare wards", "Rankings", "About")
 MAP_TITLE = "Bengaluru, 198 wards (2009-2022 delimitation)"
 FEATURE_ID_KEY = "properties.WARD_NO"
 SIMPLIFY_DEG = 1e-5        # polygon simplification for display (about 1 m)
@@ -117,6 +117,31 @@ MAP_VARIABLES: dict[str, tuple[str, str]] = {
     "Out-of-fold prediction (final model)": ("pred_oof", "score"),
     "Residual: official score minus out-of-fold prediction": ("residual", "residual"),
 }
+
+# The five fronts of the official 2013 score, in the Databook's order. Each front collects the marketed
+# inputs that measure that service (feature dictionary); the two least favourable of them are shown in the
+# hover text. Only inputs with a reviewed direction (+1/-1) can be judged, so context inputs stay out.
+FRONT_LABELS = ("Water", "Environment", "Sanitation", "Mobility", "Amenities")
+FRONT_COLUMNS = {label: column for column, label in COMPONENT_LABELS.items()}
+FRONT_FEATURES: dict[str, tuple[str, ...]] = {
+    "Water": ("water_tap_treated", "water_tap_untreated", "water_within_premises", "water_near_premises",
+              "water_away", "water_tubewell", "water_handpump"),
+    "Environment": ("vehicles_per_10k", "vehicles_per_tonne", "parks_per_1k", "park_m2_per_cap"),
+    "Sanitation": ("drain_closed", "drain_open", "drain_none", "lat_flush_sewer", "lat_pit_open",
+                   "lat_public", "open_defecation"),
+    "Mobility": ("road_density", "lights_per_km", "busstops_per_km2", "log_busroutes"),
+    "Amenities": ("playgrounds_per_1k", "pg_m2_per_cap"),
+}
+FRONT_NOTES: dict[str, str] = {
+    "Water": "Household drinking water in Census 2011: the main source and where it is.",
+    "Environment": "Municipal waste collection and public green space: collection vehicles, parks and park "
+                    "area per resident.",
+    "Sanitation": "Household sanitation and drainage in Census 2011: the kind of latrine and where waste "
+                  "water goes.",
+    "Mobility": "Roads and public transport: road density, streetlights per road-km, bus stops and bus routes.",
+    "Amenities": "Public playgrounds per resident.",
+}
+LAND_COLOR = "#f2f0ec"         # land background of the map (light, so the wards stand out)
 
 # Colours (validated reference palette of the data-viz guidelines): one-hue sequential ramp for
 # magnitudes, blue/red with a grey midpoint for signed values, fixed categorical order.
@@ -315,7 +340,8 @@ def check_dashboard_dictionary(dictionary: pd.DataFrame) -> None:
         problems.append(f"log-scale features {sorted(logs)} differ from the dashboard's raw-unit "
                         f"conversions {sorted(LOG_DISPLAY)}")
     needed = set(KEY_INDICATORS) | set(LATRINE_WITHIN) | set(DERIVED_INPUTS) | {
-        ROAD_DENSITY, LIGHTS_PER_KM, VEHICLES_PER_10K, "log_pop", "log_area", "waste_kg_cap"}
+        ROAD_DENSITY, LIGHTS_PER_KM, VEHICLES_PER_10K, "log_pop", "log_area", "waste_kg_cap"} \
+        | {f for feats in FRONT_FEATURES.values() for f in feats}
     absent = sorted(needed - set(dictionary.index))
     if absent:
         problems.append(f"features used by the dashboard are missing from the dictionary: {absent}")
@@ -335,6 +361,10 @@ def check_dashboard_dictionary(dictionary: pd.DataFrame) -> None:
                 problems.append(f"{f} is expected outside any census question")
         if any(groups[f] != "latrine" for f in LATRINE_WITHIN):
             problems.append("the latrine types within the premises must belong to the 'latrine' question")
+        for front, feats in FRONT_FEATURES.items():
+            judged = [f for f in feats if int(dictionary.at[f, "direction"]) != 0]
+            if len(judged) < 2:
+                problems.append(f"the {front} front needs two indicators with a reviewed direction")
     if problems:
         raise ArtefactError("feature_dictionary.csv does not match the dashboard: " + "; ".join(problems))
 
@@ -756,9 +786,85 @@ def map_figure(data: Data, geo: Geometry, variable: str, selected: int | None, s
         lon, lat = geo.ward_lines[selected]
         fig.add_trace(go.Scattergeo(lon=lon, lat=lat, mode="lines", line=dict(color=HIGHLIGHT, width=3),
                                     hoverinfo="skip", name="Selected ward", showlegend=False))
-    fig.update_geos(fitbounds="locations", visible=False, projection_type="mercator",
-                    bgcolor="rgba(0,0,0,0)")
+    orient_geos(fig)
     fig.update_layout(height=640, margin=dict(l=0, r=0, t=0, b=0), dragmode="pan")
+    return fig
+
+
+def orient_geos(fig: go.Figure) -> None:
+    """Offline basemap: the wards on a plain land background, no country borders, no coastlines, no tiles."""
+    fig.update_geos(fitbounds="locations", visible=True, projection_type="mercator", showland=True,
+                    landcolor=LAND_COLOR, showcountries=False, showcoastlines=False, showlakes=False,
+                    showrivers=False, showframe=False, bgcolor="rgba(0,0,0,0)")
+
+
+def front_weakest(data: Data, front: str) -> dict[int, list[tuple[str, str]]]:
+    """
+    For each ward, its two indicators in ``front`` with the least favourable city-wide position.
+
+    The position is the ward's tie-aware rank across the 198 wards, read in the reviewed direction of the
+    feature dictionary: rank 1 is the least favourable value (the lowest for +1, the highest for -1).
+    Ties keep the dictionary order, so the choice is the same on every run.
+    """
+    feats = list(FRONT_FEATURES[front])
+    worse = pd.DataFrame(index=data.X.index)
+    for f in feats:
+        up = int(data.dictionary.at[f, "direction"]) > 0
+        worse[f] = data.X[f].astype(float).rank(method="min", ascending=up)
+    out: dict[int, list[tuple[str, str]]] = {}
+    for ward in data.X.index:
+        order = sorted(feats, key=lambda f: (float(worse.at[ward, f]), feats.index(f)))[:2]
+        out[int(ward)] = [(f, fmt_value(data, f, float(data.X.at[ward, f]))) for f in order]
+    return out
+
+
+def fmt_value(data: Data, feature: str, value: float) -> str:
+    """A feature value in its raw unit, with the unit (never a column name in the text)."""
+    text = fmt_display(feature, to_display(feature, value), data.dictionary)
+    unit = display_unit(feature, data.dictionary)
+    return text if unit.startswith("indicator") else f"{text} {unit}"
+
+
+def front_map_figure(data: Data, geo: Geometry, front: str, selected: int | None,
+                     show_zones: bool = True) -> go.Figure:
+    """Choropleth of one 2013 component on the 198-ward layer, on a fixed 0-10 scale of its own."""
+    column = FRONT_COLUMNS[front]
+    t = data.wards
+    z = t[column].astype(float)
+    weak = front_weakest(data, front)
+    custom = np.column_stack([
+        t.index.astype(str), t["ward_name"], t["zone"], t["wqs_2013"].map("{:.2f}".format),
+        t["pred_oof"].map("{:.2f}".format),
+        [display_label(weak[int(w)][0][0], data.dictionary) for w in t.index],
+        [weak[int(w)][0][1] for w in t.index],
+        [display_label(weak[int(w)][1][0], data.dictionary) for w in t.index],
+        [weak[int(w)][1][1] for w in t.index]])
+    fig = go.Figure(go.Choropleth(
+        geojson=geo.geojson, featureidkey=FEATURE_ID_KEY, locations=t.index.to_numpy(dtype=int),
+        z=z.to_numpy(), zmin=0.0, zmax=10.0, colorscale=SEQUENTIAL,
+        marker_line_color="rgba(255,255,255,0.75)", marker_line_width=0.5,
+        colorbar=dict(title=dict(text=f"{front}, 2013", side="right"), thickness=12, len=0.75),
+        customdata=custom,
+        hovertemplate=("<b>Ward %{customdata[0]} · %{customdata[1]}</b><br>Zone: %{customdata[2]}<br>"
+                       f"{front}, 2013: %{{z:.2f}}<br>{OFFICIAL_LABEL}: %{{customdata[3]}}<br>"
+                       f"{OOF_LABEL}: %{{customdata[4]}}<br>"
+                       "Two indicators with the least favourable position in the city:<br>"
+                       "%{customdata[5]}: %{customdata[6]}<br>%{customdata[7]}: %{customdata[8]}"
+                       "<extra></extra>"),
+        name=f"{front}, 2013"))
+    if show_zones:
+        lons, lats = [], []
+        for zlon, zlat in geo.zone_lines.values():
+            lons += zlon
+            lats += zlat
+        fig.add_trace(go.Scattergeo(lon=lons, lat=lats, mode="lines", line=dict(color=ZONE_LINE, width=1.2),
+                                    hoverinfo="skip", name="Zone boundaries", showlegend=False))
+    if selected is not None:
+        lon, lat = geo.ward_lines[selected]
+        fig.add_trace(go.Scattergeo(lon=lon, lat=lat, mode="lines", line=dict(color=HIGHLIGHT, width=3),
+                                    hoverinfo="skip", name="Selected ward", showlegend=False))
+    orient_geos(fig)
+    fig.update_layout(height=560, margin=dict(l=0, r=0, t=0, b=0), dragmode="pan")
     return fig
 
 
@@ -884,6 +990,28 @@ def page_map(data: Data, ward: int) -> None:
                  hide_index=True, key="zone_table",
                  column_config={"Median official WQS 2013": st.column_config.NumberColumn(format="%.2f"),
                                 "Median out-of-fold prediction": st.column_config.NumberColumn(format="%.2f")})
+
+
+def page_maps(data: Data, ward: int) -> None:
+    """One map per front of the official 2013 score, one above the other, each on its own colour scale."""
+    st.header("Maps")
+    try:
+        geo = load_geometry(data.wards)
+    except ArtefactError as err:
+        st.error(f"The maps cannot be drawn: {err}")
+        return
+    st.caption("One map per front of the official 2013 score, coloured from 0 to 10 on that front's own "
+               "scale. Hover over a ward for its values in that front. Orange outline: the ward selected in "
+               "the sidebar. Dark lines: the eight BBMP zones. " + MAP_ATTRIBUTION)
+    for front in FRONT_LABELS:
+        st.subheader(f"{front}, 2013")
+        st.caption(FRONT_NOTES[front])
+        st.plotly_chart(front_map_figure(data, geo, front, ward), key=f"front_map_{FRONT_COLUMNS[front]}",
+                        config={"scrollZoom": True, "displaylogo": False})
+    st.caption("The fronts group the inputs that measure each service; they are not the Databook's own "
+               "indicator list. The two indicators in the hover text are the ward's least favourable positions "
+               "in the city on that front, by the reviewed direction of the feature dictionary. Associations, "
+               "not causes.")
 
 
 def page_profile(data: Data, ward: int) -> None:
@@ -1330,7 +1458,8 @@ def page_about(data: Data, ward: int) -> None:
 
 
 PAGE_FUNCTIONS: dict[str, Callable[[Data, int], None]] = {
-    "Map": page_map, "Ward profile": page_profile, "Diagnostics": page_diagnostics, "What-if": page_whatif,
+    "Maps": page_maps, "Map": page_map, "Ward profile": page_profile, "Diagnostics": page_diagnostics,
+    "What-if": page_whatif,
     "Compare wards": page_compare, "Rankings": page_rankings, "About": page_about,
 }
 
