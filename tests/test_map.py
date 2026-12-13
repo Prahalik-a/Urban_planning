@@ -184,8 +184,9 @@ def test_map_figure_joins_on_ward_no(app, data, geometry, table, variable):
 FRONTS = ("Water", "Environment", "Sanitation", "Mobility", "Amenities")
 
 
-def test_maps_page_is_first_and_lists_the_five_fronts(app):
-    assert app.PAGES[0] == "Maps" and list(app.PAGE_FUNCTIONS)[0] == "Maps"
+def test_overview_is_first_and_the_maps_page_lists_the_five_fronts(app):
+    assert app.PAGES[0] == "Overview" and list(app.PAGE_FUNCTIONS)[0] == "Overview"
+    assert app.PAGES[1] == "Maps" and list(app.PAGE_FUNCTIONS)[1] == "Maps"
     assert tuple(app.FRONT_LABELS) == FRONTS
     assert [app.FRONT_COLUMNS[f] for f in FRONTS] == [f"{f.lower()}_2013" for f in FRONTS]
     assert set(app.FRONT_COLUMNS) == set(app.COMPONENT_LABELS.values())

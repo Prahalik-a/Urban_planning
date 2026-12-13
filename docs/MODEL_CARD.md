@@ -132,7 +132,7 @@ involved, so the explanations are deterministic.
 ## Bands
 
 Where a ward sits in the city is reported as a band, not as a rank. There are five bands of 20% of the 198
-wards, counted from the lowest score up: worst fifth, lower fifth, middle fifth, upper fifth and best fifth.
+wards, counted from the lowest score up: bottom fifth, lower fifth, middle fifth, upper fifth and top fifth.
 A band follows the count of wards with a strictly lower score, so a tie is never split across a band edge and
 a band holds about 40 wards (38 to 41 with these data). The same scores always give the same bands.
 
@@ -140,10 +140,17 @@ a band holds about 40 wards (38 to 41 with these data). The same scores always g
 scores; the dashboard's Scoring rule page fits the score on the five fronts and shows the check (five weights
 of a fifth each and an exact fit). The order, however, is not stable. Between the official 2010 and 2013
 rounds, from `data/reference/wqs2013_databook_categories.csv`, the median ward moved 38 places, 68% of wards
-moved more than 20 places, the rank correlation was about a half, and only 20 of the 40 wards in the worst
-fifth of 2013 were also in the worst fifth of 2010. With five bands a ward stayed in the same band 32% of the
+moved more than 20 places, the rank correlation was about a half, and only 20 of the 40 wards in the bottom
+fifth of 2013 were also in the bottom fifth of 2010. With five bands a ward stayed in the same band 32% of the
 time and within one band 75% of the time. A single rank therefore overclaims the precision of the data; a band is what the data
 support.
+
+**The names on the dashboard.** The bands are named for position only, counted from the lowest score up:
+bottom fifth, lower fifth, middle fifth, upper fifth, top fifth. The **Ward recommendation** page orders the
+wards by band (bottom first), then by the number of material deficit fronts, then by the size of those
+deficits, and shows for each ward the single input whose best observed level is associated with the largest
+rise in the prediction. That order is a reading order for a field audit; it is not a funding order, and it
+is not evidence that one core ward is worse than another.
 
 **What a band is not.** It is not a rank, not a rating and not a decision rule. Within the core the model
 cannot separate wards (R² −0.11 around the core mean), so a difference of one band between

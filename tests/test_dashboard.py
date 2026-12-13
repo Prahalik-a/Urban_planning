@@ -22,8 +22,9 @@ from streamlit.testing.v1 import AppTest
 from conftest import ROOT, require_artefact
 
 APP = ROOT / "dashboard" / "app.py"
-PAGES = ("Maps", "Simulate rank", "New year, same city", "Map", "Ward profile", "Diagnostics",
-         "What-if", "Compare wards", "Rankings", "Scoring rule", "About")
+PAGES = ("Overview", "Maps", "Simulate rank", "New year, same city", "Map", "Ward profile",
+         "Diagnostics", "What-if", "Compare wards", "Rankings", "Ward recommendation", "Scoring rule",
+         "About", "Technical view")
 WARDS = (1, 6, 168)
 TIMEOUT = 180
 
@@ -510,9 +511,12 @@ def test_whatif_counts_come_from_the_model_file(final_model):
 # --------------------------------------------------------------------------------------------------
 # Rank bands and the Simulate rank page
 # --------------------------------------------------------------------------------------------------
-def test_pages_start_with_maps_then_simulate_rank(app):
-    assert app.PAGES[:2] == ("Maps", "Simulate rank")
-    assert app.PAGES[-2:] == ("Scoring rule", "About")
+def test_pages_start_with_overview_and_end_with_the_technical_view(app):
+    assert app.PAGES[0] == "Overview"
+    assert app.PAGES[-1] == "Technical view"
+    assert app.PAGES[1:3] == ("Maps", "Simulate rank")
+    assert app.PAGES[-3:-1] == ("Scoring rule", "About")
+    assert app.PAGES[app.PAGES.index("Rankings") + 1] == "Ward recommendation"
     assert list(app.PAGE_FUNCTIONS) == list(app.PAGES)
 
 
@@ -661,7 +665,7 @@ def test_scoring_rule_page_prints_the_rule_and_the_check(shared_app):
     assert "Why a band, not a rank" in text
     r = app_module().scoring_check()["rounds"]
     assert f"stayed in the same band {r['same_band']:.0%} of the time" in text
-    assert f"{r['worst_kept']} of the {r['worst_n']} wards in the worst-fifth band of 2013" in text
+    assert f"{r['worst_kept']} of the {r['worst_n']} wards in the bottom-fifth band of 2013" in text
     assert f"median ward moved {r['median_shift']:.0f} places" in text
     tabs = [d.value for d in at.dataframe if "Fitted weight" in d.value.columns]
     assert len(tabs) == 1
@@ -737,7 +741,7 @@ def indicators_csv(app, data, wards):
 
 
 def test_new_year_page_follows_simulate_rank(app):
-    assert app.PAGES[:3] == ("Maps", "Simulate rank", "New year, same city")
+    assert app.PAGES[1:4] == ("Maps", "Simulate rank", "New year, same city")
     at = goto(new_app(), 1, "New year, same city")
     assert not at.error, [e.value for e in at.error]
     text = page_text(at)
@@ -949,6 +953,179 @@ def test_upload_stays_in_the_session_and_writes_no_file(app, data, tmp_path):
 
 
 # --------------------------------------------------------------------------------------------------
+# Plain band names, the three new pages and the two new What-if sections
+# --------------------------------------------------------------------------------------------------
+NEW_PAGES = ("Overview", "Ward recommendation", "Technical view")
+FRONT_LEVELS = ("best value any ward reaches", "halfway from this ward to that value")
+RELIABLE = "the band moves and the change range stays above zero"
+INSIDE = "inside the model's error"
+
+
+def test_band_names_are_plain_position_words(app):
+    assert app.BAND_LABELS == ("Bottom fifth", "Lower fifth", "Middle fifth", "Upper fifth", "Top fifth")
+    for path in (APP, ROOT / "dashboard" / "README.md", ROOT / "docs" / "MODEL_CARD.md",
+                 ROOT / "models" / "model_card.json"):
+        text = path.read_text(encoding="utf-8").lower()
+        assert "worst fifth" not in text and "best fifth" not in text, path.name
+        assert "needs work" not in text, path.name
+        assert not re.search(r"\bpoor\b", text), path.name
+    at = goto(new_app(), 6, "Simulate rank")
+    assert metric(at, "Band on the official 2013 score") in app.BAND_LABELS
+    assert metric(at, "Band on the model's prediction") in app.BAND_LABELS
+
+
+def test_each_band_holds_a_fifth_of_the_wards_and_every_ward_once(app, data):
+    assert app.BAND_SHARE == 0.2
+    counts = data.bands_official.value_counts()
+    assert len(counts) == len(app.BAND_LABELS) == 5
+    assert counts.sum() == 198                          # every ward in exactly one band
+    assert all(abs(c - 198 * app.BAND_SHARE) <= 3 for c in counts), counts.to_dict()
+    assert set(counts.index) == set(app.BAND_LABELS)
+
+
+def test_overview_shows_the_headline_numbers_from_the_files(app, data):
+    at = goto(new_app(), 6, "Overview")
+    rc = data.metrics["random_cv"]
+    assert metric(at, "Wards covered") == str(data.metrics["n_wards"]) == "198"
+    assert metric(at, "Mean official total, 2013") == f"{data.wards['wqs_2013'].mean():.1f}"
+    assert metric(at, "Cross-validated R²") == f"{rc['r2_mean']:.3f}"
+    text = page_text(at)
+    assert f"{rc['r2_ci95'][0]:.3f} to {rc['r2_ci95'][1]:.3f}" in text
+    assert "243" in text and "not in the app" in text
+    band = frame_with(at, "Share of the wards")
+    assert band["Band"].tolist() == list(app.BAND_LABELS)
+    assert band["Wards"].tolist() == [int((data.bands_official == lb).sum()) for lb in app.BAND_LABELS]
+    assert band["Wards"].sum() == len(data.wards)
+    assert "How to read this app" in text
+    # the stability facts are read from the Databook's two rounds, not typed in
+    rounds = app.scoring_check()["rounds"]
+    assert metric(at, "Same band in 2010 and 2013") == f"{rounds['same_band']:.0%}"
+    assert metric(at, "Within one band") == f"{rounds['within_one']:.0%}"
+    assert metric(at, "Median move") == f"{rounds['median_shift']:.0f} places"
+
+
+def test_recommendation_page_states_its_rule_and_keeps_the_order(app, data, final_model):
+    at = goto(new_app(), 6, "Ward recommendation")
+    text = page_text(at)
+    assert "the bottom band first" in text and "material deficit fronts" in text
+    assert "Not a funding order" in text
+    assert f"{data.metrics['within_group']['core']['r2_around_group_mean']:.2f}" in text
+    table = frame_with(at, "Reliability")
+    assert list(table.columns) == ["Ward", "Zone", "Band", "Deficit fronts", "Biggest lever",
+                                   "Change associated with it", "Band change", "Reliability"]
+    assert len(table) == 20
+    assert set(table["Reliability"]) <= {RELIABLE, INSIDE}
+    # the rule: bottom band first, then more deficit fronts, then the larger deficits
+    idx = table["Band"].map(app.band_index).tolist()
+    assert idx == sorted(idx)
+    fronts = table["Deficit fronts"].map(lambda s: 0 if s == "none" else len(s.split(", "))).tolist()
+    for i in range(1, len(table)):
+        if idx[i] != idx[i - 1]:
+            continue
+        assert fronts[i] <= fronts[i - 1], (table.iloc[i - 1]["Ward"], table.iloc[i]["Ward"])
+    assert table["Ward"].is_unique
+    # and the rule itself is what the helper returns
+    assert app.recommendation_table(data, final_model, limit=8)["Ward"].tolist() == \
+        table["Ward"].tolist()[:8]
+
+
+def test_technical_view_shows_the_model_metrics_and_the_ledger(app, data):
+    at = goto(new_app(), 6, "Technical view")
+    rc = data.metrics["random_cv"]
+    metrics = frame_with(at, "Measure")
+    values = dict(zip(metrics["Measure"], metrics["Value"]))
+    assert values["R² (random CV)"] == f"{rc['r2_mean']:.6f}" == "0.340795"
+    assert values["R² (leave one zone out)"] == f"{data.metrics['lozo']['r2_mean']:.6f}"
+    assert values["RMSE (WQS points)"] == f"{rc['rmse']:.6f}"
+    assert values["MAE (WQS points)"] == f"{rc['mae']:.6f}"
+    assert values["Spearman rank correlation"] == f"{rc['spearman']:.6f}"
+    text = page_text(at)
+    assert "not a forecast of later years" in text
+    assert "trees are not better" in text
+    ledger = frame_with(at, "Where it comes from")
+    expected = ["Wards covered", "Mean 2013 total", "Wards in each band", "Cross-validated R²", "R² 95% CI",
+                "Leave-one-zone-out R²", "RMSE / MAE", "Spearman / bottom-20% precision",
+                "80% interval coverage and width", "Baselines", "Core-ward skill", "Penalty and seed",
+                "Test count"]
+    assert ledger["Number"].tolist() == expected
+    assert ledger["File"].notna().all() and ledger["File"].str.contains(r"\.|\*").all()
+    assert ledger.loc[ledger["Number"] == "Test count", "Value"].iloc[0] == str(app.test_function_count())
+
+
+def test_whatif_front_cases_appear_with_observed_levels(app, data, final_model):
+    ward = 6
+    cases = app.front_cases(data, final_model, ward)
+    assert len(cases) == 10                        # five fronts, two levels each
+    assert set(cases["Front"]) == set(app.FRONT_LABELS)
+    assert set(cases["Level"]) == set(FRONT_LEVELS)
+    per_unit = app.per_unit_coefficients(final_model)
+    x = data.X.loc[ward]
+    for front in app.FRONT_LABELS:
+        for level in ("best", "half"):
+            settings = app.front_case_settings(data, final_model, ward, front, level)
+            assert settings
+            for f, value in settings.items():
+                best = app.observed_best(data, per_unit, f)
+                assert best in (float(data.X[f].max()), float(data.X[f].min()))    # an observed extreme
+                wanted = best if level == "best" else 0.5 * (float(x[f]) + best)
+                assert math.isclose(value, wanted, abs_tol=1e-12), (f, value, wanted)
+                assert float(data.X[f].min()) - 1e-9 <= wanted <= float(data.X[f].max()) + 1e-9
+    # the band arithmetic is the band function, and both verdicts are possible
+    for _, row in cases.iterrows():
+        new_band = app.band_for_score(row["New score"], data.wards["pred_oof"].drop(ward))
+        assert row["New band"] == new_band
+        assert row["Bands moved"] == app.band_index(new_band) - app.band_index(row["Old band"])
+    assert set(cases["Verdict"]) <= {RELIABLE, INSIDE}
+    assert RELIABLE in set(cases["Verdict"]) and INSIDE in set(cases["Verdict"])
+
+
+def test_whatif_page_keeps_the_single_input_view_and_adds_both_sections(app):
+    at = goto(new_app(), 6, "What-if")
+    text = page_text(at)
+    assert any(m.label.startswith("Inputs to change") for m in at.multiselect)   # the single-input view
+    assert text.index("What-if: ") < text.index("Moves that change the band")
+    assert text.index("Moves that change the band") < text.index("The best the model allows")
+    assert any(str(c.value).startswith("Sliders are limited") for c in at.caption)
+    cases = frame_with(at, "Bands moved")
+    assert len(cases) == 10
+    assert set(cases["Level"]) == set(FRONT_LEVELS)
+    assert "values a real ward already reached, not a costed project" in text
+    assert "**An upper bound of the model, not a plan.**" in text
+    assert "Best predicted score" in [m.label for m in at.metric]
+    best = frame_with(at, "Change in predicted WQS")
+    assert len(best) == 8
+
+
+def test_best_allowed_setting_stays_observed_and_reproduces_its_score(app, data, final_model):
+    ward = 6
+    wi, summary, split = app.best_allowed(data, final_model, ward)
+    lo, hi = data.X.min(), data.X.max()
+    assert split.abs().notna().all()
+    # no input moves outside its observed range, linked inputs included
+    for f in wi.x_mod.index:
+        assert float(lo[f]) - 1e-9 <= float(wi.x_mod[f]) <= float(hi[f]) + 1e-9, f
+    # an input the page may set is at one of its two observed extremes, or repaired inside its share family
+    per_unit = app.per_unit_coefficients(final_model)
+    groups = data.dictionary["compositional_group"]
+    settings = app.best_allowed_settings(data, final_model, ward)
+    for f, value in settings.items():
+        if not groups[f]:
+            assert math.isclose(value, app.observed_best(data, per_unit, f), abs_tol=1e-9), f
+    # a share family adds up to the same total as before (and so to 100 where it must)
+    for g in sorted({groups[f] for f in settings if groups[f]}):
+        members = [f for f in groups.index[groups == g] if f in wi.x_mod.index]
+        if any(f in app.DERIVED_INPUTS for f in members):
+            continue                                  # the latrine subtotal follows its types
+        assert math.isclose(float(wi.x_mod[members].sum()), float(wi.x_orig[members].sum()), abs_tol=0.6), g
+    # the best score is a direct re-score of the final model
+    feats = list(final_model["features"])
+    direct = float(final_model["pipeline"].predict(wi.x_mod[feats].to_frame().T.astype(float))[0])
+    original = float(final_model["pipeline"].predict(wi.x_orig[feats].to_frame().T.astype(float))[0])
+    assert math.isclose(direct - original, summary["change"], abs_tol=1e-9)
+    assert summary["lo"] < summary["change"] < summary["hi"]
+
+
+# --------------------------------------------------------------------------------------------------
 # Wording and content rules
 # --------------------------------------------------------------------------------------------------
 # The ban list changed on purpose (product decision of 17:42): the dashboard now shows rank information as
@@ -956,8 +1133,8 @@ def test_upload_stays_in_the_session_and_writes_no_file(app, data, tmp_path):
 # "predicted rank" are no longer banned words; what stays banned is a claim that a rank is exact, a promise
 # of an outcome ("will improve"), a causal verb, a league-table label, and any claim that a prediction is a
 # forecast or a guarantee. ``test_a_forecast_is_never_claimed`` checks the last one.
-BANNED = re.compile(r"\b(fix|fixes|improve|improves|improvement|priority|weakness|recommend\w*|needs work|"
-                    r"confirmed lack|shap)\b", re.IGNORECASE)
+BANNED = re.compile(r"\b(fix|fixes|improve|improves|improvement|priority|weakness|recommends?|needs work|"
+                    r"confirmed lack|shap|poor)\b|\b(worst|best) fifth\b", re.IGNORECASE)
 
 
 @pytest.mark.parametrize("ward", (6, 168))

@@ -5,8 +5,8 @@ Run from the repository root:
 
     streamlit run dashboard/app.py
 
-Pages: Maps, Simulate rank, Map, Ward profile, Diagnostics, What-if, Compare wards, Rankings,
-Scoring rule, About.
+Pages: Overview, Maps, Simulate rank, New year, same city, Map, Ward profile, Diagnostics, What-if,
+Compare wards, Rankings, Scoring rule, About, Technical view.
 
 The dashboard only READS artefacts written by the numbered scripts; it never re-estimates
 anything, so every number it shows can be traced to a file:
@@ -37,7 +37,7 @@ Problems of the earlier dashboards that this file is built to avoid (owner's iss
   22  Values are shown in raw units from the feature dictionary; no scaled value is displayed.
   23  Headline numbers are read from results/metrics.json only.
 
-Also: no league-table labels ("Good"/"Needs work"), the official rank is tie-aware, no in-sample
+Also: no league-table labels (the two labels the earlier dashboards used), the official rank is tie-aware, no in-sample
 predictions, no caste or tribe variables, and non-causal wording throughout.
 
 Bands (a product decision taken after the map work, which supersedes the earlier "no rank" rule).
@@ -45,7 +45,7 @@ The page now shows rank information, as five bands of 20% counted from the lowes
 official score is an exact average of the five front scores (the Scoring rule page shows the check), but
 the order is not stable between the 2010 and 2013 rounds, so one rank overclaims what the data support.
 Between the two rounds the median ward moved 38 places, 68% moved more than 20 places, the rank
-correlation was 0.49, 20 of the 40 wards in the worst fifth of 2013 were also in it in 2010, and with
+correlation was 0.49, 20 of the 40 wards in the bottom fifth of 2013 were also in it in 2010, and with
 five bands the same band held 32% of the time and within one band 75% (docs/MODEL_CARD.md, "Bands").
 A tie is never split across a band edge, so a band holds about 40 wards (38 to 41 here). A model rank appears only
 next to its band and with the range of ranks that fits its interval. A band describes where a ward sits;
@@ -85,8 +85,9 @@ from wardq.validation import read_result_csv  # noqa: E402
 # Constants
 # --------------------------------------------------------------------------------------------------
 APP_TITLE = "Bengaluru ward quality"
-PAGES = ("Maps", "Simulate rank", "New year, same city", "Map", "Ward profile", "Diagnostics",
-         "What-if", "Compare wards", "Rankings", "Scoring rule", "About")
+PAGES = ("Overview", "Maps", "Simulate rank", "New year, same city", "Map", "Ward profile",
+         "Diagnostics", "What-if", "Compare wards", "Rankings", "Ward recommendation", "Scoring rule",
+         "About", "Technical view")
 MAP_TITLE = "Bengaluru, 198 wards (2009-2022 delimitation)"
 FEATURE_ID_KEY = "properties.WARD_NO"
 SIMPLIFY_DEG = 1e-5        # polygon simplification for display (about 1 m)
@@ -95,6 +96,7 @@ SAME_TOL = 1e-9            # a setting this close to the ward's value counts as 
 GROUP_TOL = 0.05           # percentage points: tolerance for a census question's total
 
 TABLE_PATH = C.RESULTS / "ward_table.csv"
+LEAKAGE_PATH = C.RESULTS / "leakage_demo.json"
 DIAGNOSTICS_PATH = C.RESULTS / "ward_diagnostics.csv"
 DEFICITS_PATH = C.RESULTS / "ward_deficits.csv"
 WARDS_CSV = C.DATA_PROCESSED / "wards.csv"          # the 198 wards with the five front scores
@@ -165,10 +167,11 @@ FRONT_NOTES: dict[str, str] = {
 }
 LAND_COLOR = "#f2f0ec"         # land background of the map (light, so the wards stand out)
 
-# Rank bands (product decision): five bands of 20% of the 198 wards, counted from the lowest score up.
+# Rank bands (product decision): five bands of 20% of the 198 wards, counted from the lowest score up:
+# bottom, lower, middle, upper and top fifth. A position, not a rating.
 # A tie is never split across a band edge, so a band holds about 40 wards (38 to 41 here). A position;
 # it is not a rating of the ward, and within the core the model cannot separate wards.
-BAND_LABELS = ("Worst fifth", "Lower fifth", "Middle fifth", "Upper fifth", "Best fifth")
+BAND_LABELS = ("Bottom fifth", "Lower fifth", "Middle fifth", "Upper fifth", "Top fifth")
 BAND_SHARE = 0.2
 BAND_HELP = ("Five bands of 20% of the 198 wards, counted from the lowest score up. A tie is never split "
              "across a band edge, so a band holds about 40 wards (38 to 41 in these data). A band says where a "
@@ -466,6 +469,28 @@ def _load_final_model(stamps: tuple[int, ...]) -> dict:  # stamps only key the c
 def load_final_model() -> dict:
     """The final model via wardq.models.load_final_model (raises FinalModelError with the fix)."""
     return _load_final_model(tuple(_stamp(p) for p in (C.FINAL_MODEL_PATH, C.MODEL_CARD_PATH, C.WARD_FEATURES)))
+
+
+@st.cache_data(show_spinner=False)
+def _load_model_card(stamp: int) -> dict:  # stamp only keys the cache
+    with open(C.MODEL_CARD_PATH, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_final_model_card() -> dict:
+    """models/model_card.json: the saved model's own record of its settings."""
+    return _load_model_card(_stamp(C.MODEL_CARD_PATH))
+
+
+@st.cache_data(show_spinner=False)
+def _load_leakage(stamp: int) -> dict:  # stamp only keys the cache
+    with open(LEAKAGE_PATH, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def load_leakage() -> dict:
+    """results/leakage_demo.json: the leakage audit written by scripts/03_leakage_demo.py."""
+    return _load_leakage(_stamp(LEAKAGE_PATH))
 
 
 @dataclass(frozen=True)
@@ -2043,6 +2068,530 @@ def whatif_note(f: str, reason: str, part: float, expected: int, direction: int,
     return ""
 
 
+# --------------------------------------------------------------------------------------------------
+# Overview, Ward recommendation and Technical view: every number read from a shipped file
+# --------------------------------------------------------------------------------------------------
+def per_unit_coefficients(final: dict) -> pd.Series:
+    """Each input's coefficient in the model's raw units (coefficient / scale), the amount one unit moves it."""
+    pipe = final["pipeline"]
+    return pd.Series(np.ravel(pipe.named_steps["model"].coef_) / pipe.named_steps["scale"].scale_,
+                     index=list(final["features"]))
+
+
+def observed_best(data: Data, per_unit: pd.Series, feature: str) -> float:
+    """The level the model likes best on this input among the values a real ward reaches (min or max)."""
+    values = data.X[feature]
+    return float(values.max()) if float(per_unit[feature]) >= 0 else float(values.min())
+
+
+def level_name(level: str) -> str:
+    return "best value any ward reaches" if level == "best" else "halfway from this ward to that value"
+
+
+def front_case_settings(data: Data, final: dict, ward: int, front: str, level: str) -> dict[str, float]:
+    """Set one front's inputs to a level; one answer per census question keeps the question's total."""
+    x = data.X.loc[ward]
+    per_unit = per_unit_coefficients(final)
+    options = set(whatif_options(data.dictionary))
+    groups = data.dictionary["compositional_group"]
+    settings = {}
+    for f in FRONT_FEATURES[front]:
+        if f not in options:
+            continue
+        best = observed_best(data, per_unit, f)
+        settings[f] = float(best if level == "best" else 0.5 * (float(x[f]) + best))
+    # Leaving every answer of one census question set would overshoot its total, so the answer with the
+    # largest modelled gain is set and the others are re-balanced by apply_whatif (the question keeps its total).
+    pick = {}
+    for g in {groups[f] for f in settings if groups[f]}:
+        members = [f for f in settings if groups[f] == g]
+        pick[g] = max(members, key=lambda f: abs(float(per_unit[f]) * (settings[f] - float(x[f]))))
+    return {f: v for f, v in settings.items() if not groups[f] or pick[groups[f]] == f}
+
+
+def case_verdict(lo: float, hi: float, moved: int) -> str:
+    """The plain verdict of one what-if case, in the two wordings the page uses."""
+    reliable, _ = move_reliability(lo, hi, moved)
+    return ("the band moves and the change range stays above zero" if reliable
+            else "inside the model's error")
+
+
+def front_cases(data: Data, final: dict, ward: int) -> pd.DataFrame:
+    """The ten front cases of the What-if page: five fronts at the best value and at the halfway level."""
+    x = data.X.loc[ward]
+    old_band = str(data.bands_model[ward])
+    others = data.wards["pred_oof"].drop(ward)
+    base = float(data.wards.at[ward, "pred_oof"])
+    rows = []
+    for front in FRONT_LABELS:
+        for level in ("best", "half"):
+            settings = front_case_settings(data, final, ward, front, level)
+            wi = apply_whatif(x, settings, data.X, data.dictionary)
+            if wi.problems:
+                rows.append({"Front": front, "Level": level_name(level), "Inputs set": 0,
+                             "New score": np.nan, "Change": np.nan, "Change range": "cannot be set",
+                             "Old band": old_band, "New band": "-", "Bands moved": 0,
+                             "Verdict": "inside the model's error", "front": front, "level": level})
+                continue
+            summary, _ = whatif_change(final, wi)
+            new_score = base + summary["change"]
+            new_band = band_for_score(new_score, others)
+            moved = band_index(new_band) - band_index(old_band)
+            rows.append({"Front": front, "Level": level_name(level), "Inputs set": len(wi.reasons),
+                         "New score": new_score, "Change": summary["change"],
+                         "Change range": f"{fmt_change(summary['lo'])} to {fmt_change(summary['hi'])}",
+                         "Old band": old_band, "New band": new_band, "Bands moved": moved,
+                         "Verdict": case_verdict(summary["lo"], summary["hi"], moved),
+                         "front": front, "level": level})
+    return pd.DataFrame(rows).sort_values(["Bands moved", "Change"], ascending=[False, False],
+                                         kind="stable").reset_index(drop=True)
+
+
+def best_allowed_settings(data: Data, final: dict, ward: int) -> dict[str, float]:
+    """
+    The setting that maximises this ward's predicted score, using only values a real ward reaches.
+
+    The model is linear, so each input's best level is one of its two observed extremes, picked by the sign
+    of its coefficient. A census question's answers must add up to this ward's total, so each question is
+    re-balanced inside the observed ranges, in proportion to those best levels (the highest ones keep most).
+    """
+    x = data.X.loc[ward]
+    per_unit = per_unit_coefficients(final)
+    options = whatif_options(data.dictionary)
+    groups = data.dictionary["compositional_group"]
+    target = x.copy()
+    for f in options:
+        target[f] = observed_best(data, per_unit, f)
+    for g in sorted({groups[f] for f in options if groups[f]}):
+        members = [f for f in options if groups[f] == g]
+        lo, hi = data.X[members].min(), data.X[members].max()
+        values, _ = rebalance(np.maximum(target[members].to_numpy(dtype=float), 0.0),
+                              float(x[members].sum()), lo.to_numpy(dtype=float), hi.to_numpy(dtype=float))
+        if values is None:
+            target[members] = x[members]
+        else:
+            target[members] = values
+    return {f: float(target[f]) for f in options if not _same(float(target[f]), float(x[f]))}
+
+
+def best_allowed(data: Data, final: dict, ward: int) -> tuple[WhatIf, dict, pd.DataFrame]:
+    """The best the model allows: the setting, its change with the bootstrap range, and the per-input split."""
+    settings = best_allowed_settings(data, final, ward)
+    x = data.X.loc[ward]
+    wi = apply_whatif(x, settings, data.X, data.dictionary)
+    if wi.problems:                      # pragma: no cover - the settings are built to be settable
+        raise ArtefactError("the best setting cannot be applied: " + "; ".join(wi.problems))
+    lo, hi = data.X.min(), data.X.max()
+    outside = [f for f in wi.x_mod.index
+               if not (lo[f] - 1e-9 <= float(wi.x_mod[f]) <= hi[f] + 1e-9)]
+    if outside:
+        # The linked inputs follow from the ones set. Pull their drivers back inside the observed range so
+        # that every value of the setting is a value a real ward reaches.
+        settings = dict(settings)
+        for _ in range(4):
+            for f in outside:
+                drivers = [ROAD_DENSITY, LIGHTS_PER_KM] if f == LIGHTS_PER_1K else \
+                          [VEHICLES_PER_10K] if f == VEHICLES_PER_TONNE else []
+                cut = (hi[f] / float(wi.x_mod[f])) if float(wi.x_mod[f]) > hi[f] else \
+                      (lo[f] / float(wi.x_mod[f])) if float(wi.x_mod[f]) < lo[f] else 1.0
+                for d in drivers:
+                    if d in settings:
+                        settings[d] = float(settings[d]) * cut
+            wi = apply_whatif(x, settings, data.X, data.dictionary)
+            outside = [f for f in wi.x_mod.index
+                       if not (lo[f] - 1e-9 <= float(wi.x_mod[f]) <= hi[f] + 1e-9)]
+            if not outside:
+                break
+    summary, split = whatif_change(final, wi)
+    return wi, summary, split
+
+
+def deficit_summary(data: Data, ward: int) -> tuple[list[str], float]:
+    """The material deficit fronts of a ward, and how far they add up to lower its out-of-fold prediction."""
+    raw = data.deficits.at[ward, "material_domains"]
+    domains = json.loads(raw) if raw else []
+    rows = data.diagnostics[(data.diagnostics["ward_no"] == ward) & (data.diagnostics["material"])]
+    return list(domains), float(rows["contrib_mean"].sum())
+
+
+def biggest_lever(data: Data, per_unit: pd.Series, ward: int) -> str | None:
+    """The actionable input whose observed best level is associated with the largest rise in the score."""
+    x = data.X.loc[ward]
+    gains = {}
+    for f in whatif_options(data.dictionary):
+        change = float(per_unit[f]) * (observed_best(data, per_unit, f) - float(x[f]))
+        if change > 0:
+            gains[f] = change
+    return max(gains, key=gains.get) if gains else None
+
+
+def recommendation_table(data: Data, final: dict, limit: int = 20) -> pd.DataFrame:
+    """
+    The wards to look at first. Rule, in one sentence: the bottom band first, then the wards with more
+    material deficit fronts, then the ones whose deficits add up to more.
+    """
+    per_unit = per_unit_coefficients(final)
+    rows = []
+    for ward in data.wards.index:
+        domains, size = deficit_summary(data, ward)
+        rows.append({"ward": int(ward), "band": str(data.bands_official[ward]),
+                     "band_index": band_index(str(data.bands_official[ward])),
+                     "n_fronts": len(domains), "deficit_size": size, "domains": domains})
+    ordered = pd.DataFrame(rows).sort_values(
+        ["band_index", "n_fronts", "deficit_size"], ascending=[True, False, True], kind="stable").head(limit)
+    out = []
+    for _, r in ordered.iterrows():
+        ward = int(r["ward"])
+        lever = biggest_lever(data, per_unit, ward)
+        if lever is None:
+            out.append({"Ward": ward, "Zone": data.wards.at[ward, "zone"], "Band": r["band"],
+                        "Deficit fronts": ", ".join(r["domains"]) or "none",
+                        "Biggest lever": "no input raises the prediction",
+                        "Change associated with it": np.nan, "Band change": "none",
+                        "Reliability": "inside the model's error", "feature": ""})
+            continue
+        settings = {lever: observed_best(data, per_unit, lever)}
+        wi = apply_whatif(data.X.loc[ward], settings, data.X, data.dictionary)
+        if wi.problems:
+            out.append({"Ward": ward, "Zone": data.wards.at[ward, "zone"], "Band": r["band"],
+                        "Deficit fronts": ", ".join(r["domains"]) or "none",
+                        "Biggest lever": display_label(lever, data.dictionary),
+                        "Change associated with it": np.nan, "Band change": "cannot be set",
+                        "Reliability": "inside the model's error", "feature": lever})
+            continue
+        summary, _ = whatif_change(final, wi)
+        base_band = str(data.bands_model[ward])
+        new_score = float(data.wards.at[ward, "pred_oof"]) + summary["change"]
+        new_band = band_for_score(new_score, data.wards["pred_oof"].drop(ward))
+        moved = band_index(new_band) - band_index(base_band)
+        out.append({"Ward": ward, "Zone": data.wards.at[ward, "zone"], "Band": r["band"],
+                    "Deficit fronts": ", ".join(r["domains"]) or "none",
+                    "Biggest lever": display_label(lever, data.dictionary),
+                    "Change associated with it": summary["change"],
+                    "Band change": (f"{base_band} to {new_band}" if moved else
+                                    f"none (stays {base_band})"),
+                    "Reliability": case_verdict(summary["lo"], summary["hi"], moved),
+                    "feature": lever})
+    return pd.DataFrame(out)
+
+
+def test_function_count() -> int:
+    """The number of test functions defined in tests/ (pytest runs more cases through parametrisation)."""
+    total = 0
+    for path in sorted((ROOT / "tests").glob("test_*.py")):
+        total += len(re.findall(r"^def test_", path.read_text(encoding="utf-8"), flags=re.M))
+    return total
+
+
+def ledger_rows(data: Data, card: dict) -> list[dict[str, str]]:
+    """Every number shown on the pages, where it comes from and the file it is read from."""
+    m = data.metrics
+    rc, lz, iv, bl = m["random_cv"], m["lozo"], m["intervals"], m["baselines"]
+    return [
+        {"Number": "Wards covered", "Value": str(m["n_wards"]),
+         "Where it comes from": "one row per BBMP ward of the 2009-2022 layering",
+         "File": "results/metrics.json (n_wards)"},
+        {"Number": "Mean 2013 total", "Value": f"{data.wards['wqs_2013'].mean():.1f}",
+         "Where it comes from": "mean of the published official scores", "File": "data/processed/wards.csv"},
+        {"Number": "Wards in each band", "Value": ", ".join(
+            f"{label} {int((data.bands_official == label).sum())}" for label in BAND_LABELS),
+         "Where it comes from": "the band rule on the official scores", "File": "results/ward_table.csv"},
+        {"Number": "Cross-validated R²", "Value": f"{rc['r2_mean']:.6f}",
+         "Where it comes from": f"pooled out-of-fold, repeated 5-fold, {rc['n_repeats']} repeats",
+         "File": "results/metrics.json (random_cv.r2_mean)"},
+        {"Number": "R² 95% CI", "Value": f"{rc['r2_ci95'][0]:.3f} to {rc['r2_ci95'][1]:.3f}",
+         "Where it comes from": "ward bootstrap", "File": "results/metrics.json (random_cv.r2_ci95)"},
+        {"Number": "Leave-one-zone-out R²", "Value": f"{lz['r2_mean']:.6f}",
+         "Where it comes from": "each zone predicted by a model fitted on the other seven",
+         "File": "results/metrics.json (lozo.r2_mean)"},
+        {"Number": "RMSE / MAE", "Value": f"{rc['rmse']:.6f} / {rc['mae']:.6f}",
+         "Where it comes from": "out-of-fold error in WQS points", "File": "results/metrics.json"},
+        {"Number": "Spearman / bottom-20% precision",
+         "Value": f"{rc['spearman']:.6f} / {rc['bottom20_precision']:.2f}",
+         "Where it comes from": "rank agreement, and the share of the bottom 20% found",
+         "File": "results/metrics.json"},
+        {"Number": "80% interval coverage and width",
+         "Value": f"{iv['coverage']:.3f}; {iv['mean_width']:.2f} WQS points",
+         "Where it comes from": iv["method"], "File": "results/metrics.json (intervals)"},
+        {"Number": "Baselines", "Value": f"null {bl['null']:.3f}, population growth {bl['growth_ols']:.3f}, "
+         f"core/outer {bl['core_outer']:.3f}", "Where it comes from": "simple models on the same folds",
+         "File": "results/metrics.json (baselines)"},
+        {"Number": "Core-ward skill", "Value": f"R² {m['within_group']['core']['r2_around_group_mean']:.2f}, "
+         f"Spearman {m['within_group']['core']['spearman']:.2f}",
+         "Where it comes from": "predictions inside the core wards",
+         "File": "results/metrics.json (within_group.core)"},
+        {"Number": "Penalty and seed", "Value": f"alpha {card['alpha']:.1f}, seed {card['seed']}",
+         "Where it comes from": "the saved final model", "File": "models/model_card.json"},
+        {"Number": "Test count", "Value": str(test_function_count()),
+         "Where it comes from": "test functions defined in the repository (parametrised cases add more)",
+         "File": "tests/test_*.py"},
+    ]
+
+
+def page_overview(data: Data, ward: int) -> None:
+    """The city landing page: the headline numbers of the frozen file, and how to read the app."""
+    st.header("Overview: Bengaluru's 198 wards")
+    if data.path != "shipped":
+        st.info(f"This page describes the frozen 2013 file. The uploaded year is shown on the other pages; "
+                f"its numbers are {data.label}.")
+    m = data.metrics
+    rc = m["random_cv"]
+    counts = {label: int((data.bands_official == label).sum()) for label in BAND_LABELS}
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Wards covered", f"{len(data.wards)}", border=True,
+              help="The 2009-2022 delimitation, the layer this app draws. The 243-ward 2022 layer is not in "
+                   "the app.")
+    c2.metric("Mean official total, 2013", f"{data.wards['wqs_2013'].mean():.1f}", border=True,
+              help="Mean of the published Janaagraha Ward Quality Score 2013, 0-10 scale.")
+    c3.metric("Cross-validated R²", f"{rc['r2_mean']:.3f}", border=True,
+              help=f"95% CI {rc['r2_ci95'][0]:.3f} to {rc['r2_ci95'][1]:.3f}, repeated 5-fold, "
+                   f"{rc['n_repeats']} repeats.")
+    c4.metric("Wards in the bottom fifth", f"{counts[BAND_LABELS[0]]}", border=True,
+              help="A band is 20% of the wards; a tie is never split, so the counts differ by a ward or two.")
+    st.markdown(f"This app covers the **198 wards** of the 2009-2022 layering. The 243-ward 2022 layer is "
+                "not in the app.\n\n"
+                f"The city mean is **{data.wards['wqs_2013'].mean():.1f}** on the 0-10 scale. The model "
+                f"explains about **{rc['r2_mean']:.0%}** of the difference between wards (R² "
+                f"{rc['r2_mean']:.6f}, 95% CI {rc['r2_ci95'][0]:.3f} to {rc['r2_ci95'][1]:.3f}); the rest "
+                "is not in the data. This is an association, not a cause.")
+    st.subheader("Wards in each band")
+    band_table = pd.DataFrame({"Band": list(BAND_LABELS), "Wards": [counts[lb] for lb in BAND_LABELS],
+                               "Share of the wards": [counts[lb] / len(data.wards) for lb in BAND_LABELS]})
+    st.dataframe(band_table, hide_index=True, key="overview_bands",
+                 column_config={"Share of the wards": st.column_config.NumberColumn(format="percent")})
+    st.caption(BAND_HELP)
+    try:
+        rounds = scoring_check()["rounds"]
+    except (ArtefactError, FileNotFoundError, ValueError):
+        rounds = None
+    if rounds:
+        st.subheader("How stable the bands are")
+        d1, d2, d3 = st.columns(3)
+        d1.metric("Same band in 2010 and 2013", f"{rounds['same_band']:.0%}", border=True,
+                  help="Share of wards that stayed in the same band between the two real survey rounds.")
+        d2.metric("Within one band", f"{rounds['within_one']:.0%}", border=True,
+                  help="Share of wards that moved by at most one band between the two rounds.")
+        d3.metric("Median move", f"{rounds['median_shift']:.0f} places", border=True,
+                  help="Median change of rank between the two rounds.")
+        st.caption("Read from the 2010 and 2013 columns of the published table "
+                   f"({C.rel(C.DATABOOK)}). A single rank overclaims; a band is what these data support.")
+    st.subheader("How to read this app")
+    st.markdown(
+        "- **A band is a position, not a rating.** Five bands of 20% of the wards, counted from the lowest "
+        "score up: bottom fifth, lower fifth, middle fifth, upper fifth, top fifth. A tie is never split, so "
+        "a band holds about 40 wards.\n"
+        "- **The model can say:** which inputs are associated with a lower or higher predicted score, how "
+        "uncertain that prediction is (80% interval), and how a model-based what-if moves the prediction.\n"
+        "- **The model cannot say:** what a project would achieve, which ward to fund, or how two core wards "
+        f"differ: among the {m['within_group']['core']['n']} core wards it does not separate better from "
+        f"worse wards (R² {m['within_group']['core']['r2_around_group_mean']:.2f}, Spearman "
+        f"{m['within_group']['core']['spearman']:.2f}).\n"
+        "- **Where the limits are written:** the Scoring rule page (the 2013 total is the average of the five "
+        "fronts) and About (sources, timing, what was withdrawn).")
+    st.subheader("The city at a glance")
+    try:
+        geo = load_geometry(data.wards, allow_fewer=data.path != "shipped")
+        variable = "Official WQS 2013 (Janaagraha Databook)"
+        st.plotly_chart(map_figure(data, geo, variable, ward, True), key="overview_map",
+                        config={"scrollZoom": True, "displaylogo": False})
+        st.caption("The same map as the Map page, coloured by the official score. " + MAP_ATTRIBUTION)
+    except ArtefactError as err:
+        st.error(f"The map cannot be drawn: {err}")
+
+
+def page_recommendation(data: Data, ward: int) -> None:
+    """The wards to look at first, by one stated rule, with the biggest single lever of each."""
+    st.header("Ward recommendation: the wards to look at first")
+    if not has_model(data):
+        st.info("This file has the five front scores only, so there is no model and no lever to compute. "
+                "The same rule can be met by hand: the bottom band first, then the most fronts below the city "
+                "median. Path 2 on New year, same city opens the model version.")
+        return
+    final = model_for(data)
+    st.markdown("**The rule, in one sentence:** the bottom band first, then the wards with more material "
+                "deficit fronts, then the wards whose deficits add up to more.")
+    table = recommendation_table(data, final)
+    if table.empty:
+        st.warning("No ward can be ordered by this rule with the current inputs.")
+        return
+    st.dataframe(table.drop(columns=["feature"]), hide_index=True, key="recommendation_table",
+                 column_order=["Ward", "Zone", "Band", "Deficit fronts", "Biggest lever",
+                               "Change associated with it", "Band change", "Reliability"],
+                 column_config={
+                     "Ward": st.column_config.NumberColumn(width="small"),
+                     "Zone": st.column_config.TextColumn(width="small"),
+                     "Band": st.column_config.TextColumn(width="small"),
+                     "Deficit fronts": st.column_config.TextColumn(width="medium"),
+                     "Biggest lever": st.column_config.TextColumn(width="medium"),
+                     "Change associated with it": st.column_config.NumberColumn(format="%+.2f",
+                                                                                width="small"),
+                     "Band change": st.column_config.TextColumn(width="medium"),
+                     "Reliability": st.column_config.TextColumn(width="medium")})
+    st.caption("Deficit fronts come from the Diagnostics page rule (a service domain that lowers this "
+               "ward's out-of-fold prediction by the material threshold in most cross-validation repeats). The "
+               "biggest lever is the input whose best observed level is associated with the largest rise in "
+               "the prediction; its change and range come from the final model's ward bootstrap. The levels "
+               "are values a real ward already reached, not a costed project.")
+    st.markdown(f"**Not a funding order.** The rule orders wards by what the data describe; it says nothing "
+                f"about what a project would achieve. Among the {data.metrics['within_group']['core']['n']} "
+                f"core wards the model does not separate better from worse wards (R² "
+                f"{data.metrics['within_group']['core']['r2_around_group_mean']:.2f}, Spearman "
+                f"{data.metrics['within_group']['core']['spearman']:.2f}), so a core ward's place in this "
+                "table is not evidence that it is worse served than another core ward. Associations, not "
+                "causes.")
+    st.caption("Change is the model's association: it moves the prediction when the input takes a level a real "
+               "ward reached, with every other input held. A change is called inside the model's error when its "
+               "range contains zero or the band does not move.")
+
+
+def page_technical(data: Data, ward: int) -> None:
+    """The model, its metrics, the baselines, the leakage checks and the ledger of the page numbers."""
+    st.header("Technical view: model, metrics and where every number comes from")
+    if data.path != "shipped":
+        st.info(f"This page describes the frozen 2013 model. The uploaded year's numbers are {data.label}.")
+    card = load_final_model_card()
+    m = data.metrics
+    rc, lz, iv, bl = m["random_cv"], m["lozo"], m["intervals"], m["baselines"]
+    st.subheader("The model")
+    st.markdown(
+        f"- **{card['label']}** ({M.FINAL_MODEL}): penalty alpha {card['alpha']:.1f} chosen by efficient "
+        f"leave-one-out on the {card['n_wards']} wards; {card['n_features']} inputs; target "
+        f"`{card['target']}`; seed {card['seed']}.\n"
+        f"- Validation: {m['cv']}.\n"
+        f"- Intervals: {iv['method']} at level {iv['level']:.1f}, marginal coverage; the what-if range is "
+        f"{card['uncertainty']['what_if_range']}.\n"
+        "- **The target is the 2013 score. This app is not a forecast of later years.**")
+    st.subheader("Metrics with their intervals")
+    metrics_rows = pd.DataFrame([
+        {"Measure": "R² (random CV)", "Value": f"{rc['r2_mean']:.6f}",
+         "Interval": f"SD {rc['r2_sd']:.3f}; 95% CI {rc['r2_ci95'][0]:.3f} to {rc['r2_ci95'][1]:.3f}"},
+        {"Measure": "R² (leave one zone out)", "Value": f"{lz['r2_mean']:.6f}",
+         "Interval": f"95% CI {lz['r2_ci95'][0]:.3f} to {lz['r2_ci95'][1]:.3f}"},
+        {"Measure": "RMSE (WQS points)", "Value": f"{rc['rmse']:.6f}", "Interval": "out of fold"},
+        {"Measure": "MAE (WQS points)", "Value": f"{rc['mae']:.6f}", "Interval": "out of fold"},
+        {"Measure": "Spearman rank correlation", "Value": f"{rc['spearman']:.6f}", "Interval": "out of fold"},
+        {"Measure": "Bottom-20% precision", "Value": f"{rc['bottom20_precision']:.2f}",
+         "Interval": "share of the 40 lowest-scoring wards predicted in the bottom fifth"},
+        {"Measure": "80% interval coverage", "Value": f"{iv['coverage']:.3f}",
+         "Interval": f"mean width {iv['mean_width']:.2f} WQS points"}])
+    st.dataframe(metrics_rows, hide_index=True, key="technical_metrics")
+    st.caption("All read from results/metrics.json, written by scripts/02_benchmark.py.")
+    st.subheader("Baselines and the other learners")
+    base_rows = pd.DataFrame([{"Model": name, "R²": float(value)} for name, value in
+                              {"City mean (null)": bl["null"], "Population growth": bl["growth_ols"],
+                               "Core or outer zone": bl["core_outer"]}.items()] +
+                             [{"Model": M.MODEL_LABELS.get(k, k), "R²": float(v["r2_mean"])}
+                              for k, v in m["models_random_cv_r2"].items()
+                              if k in ("ridge", "et", "rf", "pls", "stack", "avg")])
+    st.dataframe(base_rows, hide_index=True, key="technical_baselines",
+                 column_config={"R²": st.column_config.NumberColumn(format="%.3f")})
+    st.markdown(f"The trees are not better: random forest R² {m['models_random_cv_r2']['rf']['r2_mean']:.3f} "
+                f"({m['models_random_cv_r2']['rf']['r2_ci95'][0]:.3f} to "
+                f"{m['models_random_cv_r2']['rf']['r2_ci95'][1]:.3f}) and extra trees "
+                f"{m['models_random_cv_r2']['et']['r2_mean']:.3f} "
+                f"({m['models_random_cv_r2']['et']['r2_ci95'][0]:.3f} to "
+                f"{m['models_random_cv_r2']['et']['r2_ci95'][1]:.3f}), against ridge "
+                f"{rc['r2_mean']:.3f}; no learner differs from ridge after the Holm adjustment. Ridge is "
+                "kept because its contributions are exact and linear.")
+    st.subheader("The leakage checks, and what was withdrawn")
+    try:
+        lea = load_leakage()
+        et = lea["a_holdouts"]["test_r2"]["et_draft"]
+        st.markdown(
+            f"- 100 hold-outs, extra trees: median test R² {et['earlier_design']['median']:.2f} when synthetic "
+            f"rows are made from all wards before the split, {et['none']['median']:.2f} with no augmentation "
+            "on the same held-out wards.\n"
+            f"- The draft's seed-42 split gives {et['earlier_design']['p95']:.3f} R² under its own design, "
+            f"the 95th percentile of the 100 hold-outs; {et['earlier_design']['frac_seeds_r2_ge_reported_0.827']:.0%} "
+            "of the hold-outs reach the reported 0.827. That split is favourable, so the figure is "
+            "withdrawn.\n"
+            "- Repeated 10 × 5 cross-validation with synthetic rows from the training wards only: no gain for "
+            "ridge (Holm p = 1), so no augmentation is used anywhere in the project.\n"
+            "- The earlier R² of about 0.83 came from near-copies of test wards in the training data. The "
+            "withdrawn figure is not shown as a result anywhere in this app.")
+    except (FileNotFoundError, KeyError, ValueError) as err:
+        st.warning(f"The leakage report cannot be read: {err}")
+    st.subheader("The ledger: every number on these pages")
+    st.dataframe(pd.DataFrame(ledger_rows(data, card)), hide_index=True, key="technical_ledger")
+    st.caption("Every figure on the shipped pages is read from one of the files above at run time. No number "
+               "is typed into the dashboard. Associations, not causes.")
+
+
+def whatif_band_moves(data: Data, ward: int, final: dict) -> pd.DataFrame:
+    """Section of the What-if page: each front at two levels, and what the model does with the band."""
+    st.subheader("Moves that change the band")
+    st.caption("For each front, this ward's inputs of that front are set to one of two levels: the best value "
+               "any of the 198 wards reaches on each input (from data/processed/ward_features.csv), or the "
+               "halfway point between this ward and that value. All 198 wards are then re-scored with the final "
+               "model and the change is read against its ward-bootstrap range. Answers to one census question "
+               "keep that question's total, so one answer per question is set and the others re-balance.")
+    cases = front_cases(data, final, ward)
+    st.dataframe(cases[["Front", "Level", "Inputs set", "New score", "Change", "Change range", "Old band",
+                        "New band", "Bands moved", "Verdict"]],
+                 hide_index=True, key="whatif_front_cases",
+                 column_config={
+                     "Front": st.column_config.TextColumn(width="small"),
+                     "Level": st.column_config.TextColumn(width="small"),
+                     "Inputs set": st.column_config.NumberColumn(width="small"),
+                     "New score": st.column_config.NumberColumn(format="%.2f", width="small"),
+                     "Change": st.column_config.NumberColumn(format="%+.2f", width="small"),
+                     "Change range": st.column_config.TextColumn(width="small"),
+                     "Old band": st.column_config.TextColumn(width="small"),
+                     "New band": st.column_config.TextColumn(width="small"),
+                     "Bands moved": st.column_config.NumberColumn(width="small"),
+                     "Verdict": st.column_config.TextColumn(width="large")})
+    st.markdown("**The levels are values a real ward already reached, not a costed project.** The model "
+                "associates each level with the band in the row; it does not say that a project would reach "
+                "that level or move the band. A row is called inside the model's error when the range of the "
+                "change contains zero or the band does not move.")
+    if int(data.wards.at[ward, "outer_zone"]) == 0:
+        st.caption(core_caveat(data))
+    return cases
+
+
+def whatif_best_allowed(data: Data, ward: int, final: dict) -> tuple[dict, pd.DataFrame]:
+    """Section of the What-if page: the best setting the model allows for this ward, and its per-input split."""
+    st.subheader("The best the model allows")
+    base = float(data.wards.at[ward, "pred_oof"])
+    wi, summary, split = best_allowed(data, final, ward)
+    best_score = base + summary["change"]
+    new_band = band_for_score(best_score, data.wards["pred_oof"].drop(ward))
+    moved = band_index(new_band) - band_index(str(data.bands_model[ward]))
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Best predicted score", f"{best_score:.2f}", border=True,
+              help="The out-of-fold prediction shown at the top of the page plus the model's change.")
+    c2.metric("Change at the best setting", fmt_change(summary["change"]), border=True,
+              help=f"predict(best setting) minus predict(this ward's inputs). Range: "
+                   f"{fmt_change(summary['lo'])} to {fmt_change(summary['hi'])}.")
+    c3.metric("Band at the best setting", new_band, border=True, help=BAND_HELP)
+    c4.metric("Bands moved", f"{moved:+d}", border=True,
+              help="How many bands the model's band moves at the best setting: a positive number is a higher "
+                   "band (a better position).")
+    st.markdown(f"**Verdict: {case_verdict(summary['lo'], summary['hi'], moved)}.** A band move is inside "
+                "the model's error when the range of the change contains zero or the band does not move.")
+    coef = pd.Series(np.ravel(final["pipeline"].named_steps["model"].coef_), index=list(final["features"]))
+    rows = []
+    for f in split.abs().sort_values(ascending=False).head(8).index:
+        rows.append({"Input": display_label(f, data.dictionary),
+                     "Unit": display_unit(f, data.dictionary),
+                     "This ward": fmt_display(f, to_display(f, wi.x_orig[f]), data.dictionary),
+                     "Best setting": fmt_display(f, to_display(f, wi.x_mod[f]), data.dictionary),
+                     "Change in predicted WQS": float(split[f]), "feature": f})
+    st.dataframe(pd.DataFrame(rows).drop(columns=["feature"]), hide_index=True, key="whatif_best_inputs",
+                 column_config={"Change in predicted WQS":
+                                st.column_config.NumberColumn(format="%+.4f")})
+    st.warning("**An upper bound of the model, not a plan.** It sets every input at its best at once, which no "
+               "real project does, and it holds every other input of the ward fixed. Read it as the most the "
+               "model can say about this ward, not as an expected outcome. Core wards keep the core caveat.")
+    st.caption("Each input is set to the extreme a real ward reaches (the maximum when its association is "
+               "positive, the minimum when it is negative), and each census question is repaired inside the "
+               "observed ranges so that its answers still add up to this ward's total. The per-input amounts add "
+               "up exactly to the change above (the final model is linear).")
+    if int(data.wards.at[ward, "outer_zone"]) == 0:
+        st.caption(core_caveat(data))
+    return summary, pd.DataFrame(rows)
+
+
 def page_whatif(data: Data, ward: int) -> None:
     st.header(f"What-if: {ward_title(data, ward)}")
     if data.path == "computed":
@@ -2117,33 +2666,36 @@ def page_whatif(data: Data, ward: int) -> None:
         st.warning(n)
     if split.empty:
         st.caption("Nothing changed yet: choose inputs above and move their sliders.")
-        return
-    coef = pd.Series(np.ravel(final["pipeline"].named_steps["model"].coef_), index=list(final["features"]))
-    expected = expected_sign(wi, dictionary)
-    rows = []
-    for f in sorted(split.index, key=lambda f: (wi.reasons[f] != "set on this page", f not in options, f)):
-        rows.append({
-            "Input": display_label(f, dictionary),
-            "Unit": display_unit(f, dictionary),
-            "This ward": fmt_display(f, to_display(f, wi.x_orig[f]), dictionary),
-            "What-if": fmt_display(f, to_display(f, wi.x_mod[f]), dictionary),
-            "How it changed": wi.reasons[f],
-            "Associated change in predicted WQS": float(split[f]),
-            "Note": whatif_note(f, wi.reasons[f], float(split[f]), expected, int(dictionary.at[f, "direction"]),
-                                float(coef[f])),
-            "feature": f,
-        })
-    driver = split.abs().idxmax()
-    if wi.reasons[driver].startswith("follows") and np.sign(split[driver]) == np.sign(summary["change"]):
-        st.warning(f"Most of this change comes from the linked input \"{display_label(driver, dictionary)}\", "
-                   "not from the input you set: it reflects how correlated inputs move together in the data, not "
-                   "an expected effect of the change.")
-    st.dataframe(pd.DataFrame(rows), hide_index=True, key="whatif_table",
-                 column_order=["Input", "Unit", "This ward", "What-if", "Associated change in predicted WQS",
-                               "How it changed", "Note"],
-                 column_config={"Associated change in predicted WQS":
-                                st.column_config.NumberColumn(format="%+.4f")})
-    st.caption("The per-input amounts add up exactly to the change above (the final model is linear).")
+    else:
+        coef = pd.Series(np.ravel(final["pipeline"].named_steps["model"].coef_),
+                         index=list(final["features"]))
+        expected = expected_sign(wi, dictionary)
+        rows = []
+        for f in sorted(split.index, key=lambda f: (wi.reasons[f] != "set on this page", f not in options, f)):
+            rows.append({
+                "Input": display_label(f, dictionary),
+                "Unit": display_unit(f, dictionary),
+                "This ward": fmt_display(f, to_display(f, wi.x_orig[f]), dictionary),
+                "What-if": fmt_display(f, to_display(f, wi.x_mod[f]), dictionary),
+                "How it changed": wi.reasons[f],
+                "Associated change in predicted WQS": float(split[f]),
+                "Note": whatif_note(f, wi.reasons[f], float(split[f]), expected,
+                                    int(dictionary.at[f, "direction"]), float(coef[f])),
+                "feature": f,
+            })
+        driver = split.abs().idxmax()
+        if wi.reasons[driver].startswith("follows") and np.sign(split[driver]) == np.sign(summary["change"]):
+            st.warning(f"Most of this change comes from the linked input \"{display_label(driver, dictionary)}\", "
+                       "not from the input you set: it reflects how correlated inputs move together in the data, "
+                       "not an expected effect of the change.")
+        st.dataframe(pd.DataFrame(rows), hide_index=True, key="whatif_table",
+                     column_order=["Input", "Unit", "This ward", "What-if",
+                                   "Associated change in predicted WQS", "How it changed", "Note"],
+                     column_config={"Associated change in predicted WQS":
+                                    st.column_config.NumberColumn(format="%+.4f")})
+        st.caption("The per-input amounts add up exactly to the change above (the final model is linear).")
+    whatif_band_moves(data, ward, final)
+    whatif_best_allowed(data, ward, final)
 
 
 def page_simulate(data: Data, ward: int) -> None:
@@ -2449,7 +3001,7 @@ def band_evidence(check: dict) -> str:
     return (f"Between the official 2010 and 2013 rounds the order is not stable: the median ward moved "
             f"{r['median_shift']:.0f} places, {r['share_gt20']:.0%} of wards moved more than 20 places, the "
             f"rank correlation was {r['spearman']:.2f}, and {r['worst_kept']} of the {r['worst_n']} wards in "
-            f"the worst-fifth band of 2013 were also in that band in 2010. With five bands a ward "
+            f"the bottom-fifth band of 2013 were also in that band in 2010. With five bands a ward "
             f"stayed in the same band {r['same_band']:.0%} of the time and within one band "
             f"{r['within_one']:.0%} of the time, so a band is what these data support and a single rank is "
             "not.")
@@ -2667,11 +3219,12 @@ def page_about(data: Data, ward: int) -> None:
 
 
 PAGE_FUNCTIONS: dict[str, Callable[[Data, int], None]] = {
-    "Maps": page_maps, "Simulate rank": page_simulate, "New year, same city": page_new_year,
-    "Map": page_map, "Ward profile": page_profile,
+    "Overview": page_overview, "Maps": page_maps, "Simulate rank": page_simulate,
+    "New year, same city": page_new_year, "Map": page_map, "Ward profile": page_profile,
     "Diagnostics": page_diagnostics, "What-if": page_whatif,
-    "Compare wards": page_compare, "Rankings": page_rankings, "Scoring rule": page_scoring_rule,
-    "About": page_about,
+    "Compare wards": page_compare, "Rankings": page_rankings,
+    "Ward recommendation": page_recommendation, "Scoring rule": page_scoring_rule,
+    "About": page_about, "Technical view": page_technical,
 }
 
 
