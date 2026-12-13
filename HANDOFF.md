@@ -17,7 +17,7 @@ Do not describe the model as a tool for ranking, funding or automatically priori
 
 ## How to reproduce
 
-Use Python 3.13.9 and the pinned dependencies:
+Use Python 3.13.11 and the pinned dependencies:
 
 ```bash
 python3.13 -m venv .venv
@@ -68,7 +68,7 @@ The original delivery contained legacy directories called `new ml`, `ML Team18`,
 
 - About one-third of between-ward variation in 2013 WQS is predictable from the available data; roughly two-thirds is not.
 - The small apparent advantage of flexible learners is not statistically distinguishable from ridge under the declared validation protocol.
-- Extra trees is the largest point estimate among learners (about 0.36 R2), but ridge was selected for transparent exact linear contributions and comparable performance.
+- Extra trees is the largest point estimate among learners (about 0.35 R2), but ridge was selected for transparent exact linear contributions and comparable performance.
 - A core/outer-zone or population-growth baseline already accounts for much of the signal (about 0.27 R2). The model has little useful discrimination within core wards.
 - The old approximately 0.83 score is explained by test-ward synthetic relatives plus a favourable split, not genuine generalisation.
 - Correctly fold-contained augmentation provides at most small and unstable gains for extra trees and does not improve the selected ridge workflow; it is not part of the production model.

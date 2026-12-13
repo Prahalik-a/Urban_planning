@@ -54,6 +54,7 @@ if str(ROOT / "src") not in sys.path:
 README = ROOT / "README.md"
 MODEL_CARD_MD = ROOT / "docs" / "MODEL_CARD.md"
 ISSUES_FIXED = ROOT / "ISSUES_FIXED.md"
+HANDOFF = ROOT / "HANDOFF.md"
 RUN_ALL = ROOT / "run_all.sh"
 REQUIREMENTS = (ROOT / "requirements.txt", ROOT / "dashboard" / "requirements.txt")
 LOCK = ROOT / "requirements-lock.txt"
@@ -437,12 +438,33 @@ def issues_fixed_claims() -> list[str]:
     ]
 
 
+def handoff_claims() -> list[str]:
+    """Hand-written sentences of HANDOFF.md that quote result files; each must appear verbatim."""
+    m = load_json(METRICS)
+    rc, lz, bl, iv = m["random_cv"], m["lozo"], m["baselines"], m["intervals"]
+    learners = _learners(m)
+    best = max(learners, key=learners.get)
+    return [
+        f"Random-CV R2: {num(rc['r2_mean'], 3)} (SD {num(rc['r2_sd'], 3)}; ward-bootstrap 95% CI "
+        f"{num(rc['r2_ci95'][0], 3)}-{num(rc['r2_ci95'][1], 3)})",
+        f"Leave-one-zone-out R2: {num(lz['r2_mean'], 3)} (ward-bootstrap 95% CI "
+        f"{num(lz['r2_ci95'][0], 3)}-{num(lz['r2_ci95'][1], 3)})",
+        f"RMSE / MAE: {num(rc['rmse'], 3)} / {num(rc['mae'], 3)} WQS points",
+        f"Use Python {declared_python(load_json(CARD_JSON))} and the pinned dependencies",
+        f"Extra trees is the largest point estimate among learners (about {num(learners[best])} R2)",
+        f"baseline already accounts for much of the signal (about {num(bl['core_outer'])} R2)",
+        f"intervals average about {num(iv['mean_width'])} WQS points wide",
+    ]
+
+
 ALLOWED_LITERALS = {          # decimal numbers that are not results of this repository
     "README.md": {"0.82", "0.827",      # the earlier draft's withdrawn test R² (docs/LEAKAGE.md)
                   "5.4",                # the earlier draft's withdrawn sequence-modelling R² (issue 17)
                   "3.13",               # required Python version
                   "2.5", "4.0"},        # licence versions (CC BY-SA 2.5 India, CC BY-SA 4.0)
     "MODEL_CARD.md": {"0.82"},
+    "HANDOFF.md": {"0.83",          # the withdrawn test R2 of the earlier version
+                   "3.36", "3.63"},  # Ward 1: transposed project score and its official value
 }
 NUMBER = re.compile(r"(?<![\w.])[−-]?\d+(?:\.\d+)+(?!\w)")
 
@@ -593,14 +615,22 @@ def test_model_card_numbers_equal_the_result_files():
     assert not missing, "docs/MODEL_CARD.md does not state these numbers from the result files:\n" + "\n".join(missing)
 
 
+def test_handoff_numbers_equal_the_result_files():
+    text = _norm(HANDOFF.read_text(encoding="utf-8"))
+    missing = [c for c in handoff_claims() if _norm(c) not in text]
+    assert not missing, "HANDOFF.md does not state these numbers from the result files (update the text):\n" \
+        + "\n".join(missing)
+
+
 def test_issues_fixed_numbers_equal_the_result_files():
     text = _norm(ISSUES_FIXED.read_text(encoding="utf-8"))
     missing = [c for c in issues_fixed_claims() if _norm(c) not in text]
     assert not missing, "ISSUES_FIXED.md does not state these numbers from the result files:\n" + "\n".join(missing)
 
 
-@pytest.mark.parametrize("path, claims", [(README, readme_claims), (MODEL_CARD_MD, model_card_claims)],
-                         ids=["README", "MODEL_CARD"])
+@pytest.mark.parametrize("path, claims", [(README, readme_claims), (MODEL_CARD_MD, model_card_claims),
+                                           (HANDOFF, handoff_claims)],
+                         ids=["README", "MODEL_CARD", "HANDOFF"])
 def test_every_number_in_the_prose_is_traced(path, claims):
     """A decimal number outside the generated blocks must come from a claim or be an allowed literal."""
     traced = set().union(*(_tokens(c) for c in claims())) | ALLOWED_LITERALS[path.name]
