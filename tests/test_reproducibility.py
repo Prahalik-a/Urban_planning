@@ -45,6 +45,8 @@ from pathlib import Path
 
 import pytest
 
+from conftest import on_reference_platform, reference_environment
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
@@ -306,6 +308,13 @@ def _coverage_parts(m: dict) -> tuple[dict, dict, str, str]:
     return q, z, min(z, key=z.get), max(z, key=z.get)
 
 
+def declared_python(card: dict) -> str:
+    """Python version of the shipped run. README.md states it, so it must not follow a local rerun on
+    another interpreter: requirements-lock.txt declares it, and the model card is the fallback."""
+    declared = reference_environment()
+    return declared[0] if declared else card["versions"]["python"]
+
+
 def readme_claims() -> list[str]:
     """Sentences (or parts) of README.md that quote result files; each must appear verbatim."""
     import pandas as pd
@@ -372,7 +381,7 @@ def readme_claims() -> list[str]:
         pre_text,
         f"ward {corr[0]['ward_no']} now has the official {corr[0]['official_value']:.2f}; it was "
         f"{corr[0]['project_value']:.2f}",
-        f"Python {card['versions']['python']}",
+        f"Python {declared_python(card)}",
     ]
 
 
@@ -822,10 +831,14 @@ def test_lock_file_pins_every_package_of_the_environment():
         for pkg, pinned in _pins(path).items():
             from packaging.utils import canonicalize_name
             assert lock.get(canonicalize_name(pkg)) == pinned, f"{pkg} {pinned} ({path.name}) is not in the lock"
-    expected = dependency_closure(_pins(REQUIREMENTS[0]))
-    assert lock == expected, f"requirements-lock.txt is not the dependency closure of requirements.txt: run {LOCK_CMD}"
     readme = _norm(README.read_text(encoding="utf-8"))
     assert "pip install -r requirements-lock.txt" in readme
+    if not on_reference_platform():
+        pytest.skip(f"requirements-lock.txt pins {reference_environment()}; this run is Python "
+                    f"{platform.python_version()}, {platform.system()} {platform.machine()}, and pip resolves "
+                    "some packages by operating-system markers")
+    expected = dependency_closure(_pins(REQUIREMENTS[0]))
+    assert lock == expected, f"requirements-lock.txt is not the dependency closure of requirements.txt: run {LOCK_CMD}"
 
 
 # --------------------------------------------------------------------------------------------------

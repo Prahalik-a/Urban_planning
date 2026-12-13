@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import re
 import sys
 from pathlib import Path
 
@@ -41,6 +43,30 @@ ARTEFACT_SOURCES = {
     "results/ward_deficits.csv": "scripts/06_ward_diagnostics.py",
     "results/ward_diagnostics_summary.json": "scripts/06_ward_diagnostics.py",
 }
+
+
+# --- Reference platform ---------------------------------------------------------------------------
+# requirements-lock.txt names the environment that produced the shipped results. A few checks can only
+# hold there: pip resolves some packages by operating-system markers (the set differs between Windows
+# and Linux), and the maths library can differ in the last bit of a derived feature. Other platforms
+# skip those checks instead of failing (see the "reference platform" note in README.md).
+LOCK = ROOT / "requirements-lock.txt"
+_LOCK_HEAD = re.compile(r"Python (\d+\.\d+\.\d+), ([A-Za-z]+) ([A-Za-z0-9_]+)")
+
+
+def reference_environment() -> tuple[str, str, str] | None:
+    """(Python version, system, machine) declared by requirements-lock.txt, or None if it has no header."""
+    try:
+        head = LOCK.read_text(encoding="utf-8").splitlines()[0]
+    except (OSError, IndexError):
+        return None
+    found = _LOCK_HEAD.search(head)
+    return (found.group(1), found.group(2), found.group(3)) if found else None
+
+
+def on_reference_platform() -> bool:
+    """True when this run uses the interpreter and platform that produced the shipped results."""
+    return reference_environment() == (platform.python_version(), platform.system(), platform.machine())
 
 
 def require_artefact(relpath: str) -> Path:

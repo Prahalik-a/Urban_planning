@@ -158,6 +158,13 @@ with other versions, `wardq.models.load_final_model` stops and tells you to retr
 `python scripts/05_train_final_model.py`. For the dashboard alone, `dashboard/requirements.txt` is
 enough.
 
+**The reference platform.** The results, the saved model and `requirements-lock.txt` come from Windows
+AMD64 with Python 3.13.11. A clean run on Linux with Python 3.13 gives the same headline metrics to the
+last decimal. Small platform effects remain: the maths library can differ in the last bit of a derived
+feature, and the leakage demonstration moves in the fourth decimal (Wilcoxon p). Checks that depend on
+those bytes hold only on the reference platform and skip elsewhere: the exact package set of the lock
+file, the Python version stated here, and the numbers quoted in [docs/LEAKAGE.md](docs/LEAKAGE.md).
+
 ## Run
 
 **Everything, with one command:**
