@@ -36,6 +36,7 @@ error.
 |---|---|---|
 | **Maps** (first) | One map per 2013 front, one above the other on a fixed 0-10 scale, on a plain land background with the zone boundaries; the hover gives the ward, its front score, the official score, the prediction and the ward's two least favourable indicators in that front. | Country borders, coastlines or tiles from a map server |
 | **Simulate rank** | The ward's band on the official score, its tie-aware official rank, the out-of-fold prediction with its 80% interval, and the ward's band on the model's prediction (each card says which source it comes from); the what-if inputs; and after a change the new predicted score, the change with its bootstrap range, the new model band, how many bands it moved, the range of ranks that fits the score interval, the per-input split, and a "Can you trust this move?" line. | A promise that a change makes a ward better, a single model rank without its band and range, or causal wording |
+| **New year, same city** | Two ways in for one year of data: (1) a CSV of the five front scores, whose total is computed by the official rule and whose bands come from those totals, and (2) a CSV of the 105 model inputs with a measured total, which retrains the pipeline and reports the cross-validated R² before any page opens. Also a template CSV download and a ward crosswalk from an uploaded 2022 boundary file, area-weighted, with split and no-match flags. Uploaded data stays in the session only. | A model on path 1 (the total is the rule, not a prediction), a crosswalk without the 2022 layer, or a stored upload |
 | **Map** | Choropleth of the 198 wards, coloured by the official WQS 2013, one of its five components, the out-of-fold prediction, or the residual (official minus prediction). Optional zone boundaries; the ward chosen in the sidebar is outlined. | "Good" / "Needs work" labels, or tiles from a map server |
 | **Ward profile** | Official score (Databook) with two ranks of it: the tie-aware rank computed from the published two-decimal scores (ties share the best rank) and the Databook's own published rank (which breaks ties); zone and constituency; the out-of-fold prediction with its 80% interval; for core wards, the caveat that the model does not rank wards within the core; the five components against the zone and city medians; and the key inputs **in raw units** against the zone and city medians. All 105 inputs are in an expander. | In-sample predictions or scaled values |
 | **Diagnostics** | The signed contribution of each service domain (and the inputs it counts) to the ward's out-of-fold prediction, plus the grey "not interpreted" and context bars; the material deficits, or "No material deficit identified"; the indicators to examine (first five, with a "show all" switch); caveats. | Causal or prescriptive advice, or context variables reported as a lack |
@@ -132,6 +133,58 @@ The dashboard also avoids these problems of the earlier versions:
 - **From the area of lack to the simulator.** The Diagnostics page names the material deficit and offers a
   button that opens Simulate rank with that domain's inputs already selected, so the flow reads: this is the
   area of lack, now show what a change in it does to the band.
+
+## A new year for the same city (upload)
+
+The **New year, same city** page takes one CSV for one year and opens the same pages on it. The 2013 score
+is the plain average of the five front scores (see the Scoring rule page), so a year that arrives with five
+front scores per ward needs no model: the total is computed by the official rule, not measured.
+
+**Path 1, the five front scores.** One row per ward:
+
+| Column | Needed | Accepted spellings and case |
+|---|---|---|
+| `ward_no` | yes | `ward_no`, `ward no`, `WARD NO`, `ward_number`, `ward`, `wardno`; 1-198 (the 2009-2022 layer) |
+| `water` | yes | `water`, `water score` |
+| `environment` | yes | `environment`, `environment score`, `env` |
+| `sanitation` | yes | `sanitation`, `sanitation score`, `san` |
+| `mobility` | yes | `mobility`, `mobility score`, `mob` |
+| `amenities` | yes | `amenities`, `amenities score`, `amenity` |
+| `ward_name` | no | `ward_name`, `ward name`, `name` |
+| `year` | no | `year`, `survey_year` |
+
+There is no `total` column on path 1: it is computed, rounded to two decimals, and banded with run 1's tie
+rule (a tie is never split across a band edge). A value outside 0-10, a duplicate ward number, a ward number
+not in the layer and a missing column are each named in a plain message; fewer than 50 wards is a warning
+(path 1 still runs, and the page says the bands are weak with few wards).
+
+Worked example (two wards, so the page warns that the bands are weak):
+
+```csv
+ward_no,ward_name,year,water,environment,sanitation,mobility,amenities
+1,Kempegowda Ward,2019,6.10,5.00,4.20,7.30,5.80
+2,Chowdeshwari Ward,2019,4.00,3.60,5.10,4.40,6.20
+```
+
+Ward 1 totals (6.10 + 5.00 + 4.20 + 7.30 + 5.80) / 5 = 5.68 and ward 2 totals
+(4.00 + 3.60 + 5.10 + 4.40 + 6.20) / 5 = 4.66, both computed by the official rule, not measured.
+
+**Path 2, the model inputs and a measured total.** The file needs `ward_no`, the 105 columns named in
+`data/reference/feature_dictionary.csv`, and a measured `total` (`total`, `score` or `wqs`). The page
+refuses fewer than 50 wards, retrains the shipped pipeline (`wardq.models.make_model('ridge')`) on your
+file, reports the cross-validated R² and RMSE, and only then opens the pages, where every prediction is
+labelled estimated by a model trained on the frozen file, with its interval.
+
+**The upload is never stored.** Both uploads are read in memory (`pd.read_csv(io.BytesIO(...))`), kept in
+`st.session_state` for that browser session only, and the crosswalk file is parsed from the uploaded JSON.
+Nothing is written to disk, and a second session cannot see the first one's file. The buttons in the
+sidebar switch between the uploaded year and the frozen 2013 file.
+
+**The crosswalk to the 2022 delimitation.** The 2022 boundaries have 243 wards and the map layer here has
+198, so the page asks for the 2022 boundary file (GeoJSON) and intersects the polygons: each new ward is
+matched to the old ward it shares the most area with, the share of the area is shown, a new ward that
+overlaps two or more old wards is flagged as split, and a new ward that overlaps none of them is marked
+no match and is never guessed.
 
 ## Publishing (Streamlit Community Cloud)
 

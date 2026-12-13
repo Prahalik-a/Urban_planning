@@ -53,8 +53,10 @@ it is not a rating and not a decision rule, and within the core the model cannot
 """
 from __future__ import annotations
 
+import io
 import json
 import math
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -74,6 +76,8 @@ from shapely.geometry import mapping, shape  # noqa: E402
 from wardq import config as C  # noqa: E402
 from wardq import features as F  # noqa: E402
 from wardq import models as M  # noqa: E402
+from wardq import validation as V  # noqa: E402
+from wardq import uncertainty as U  # noqa: E402
 from wardq.explain import CONTEXT_GROUP, NO_DEFICIT, NOT_INTERPRETED_GROUP  # noqa: E402
 from wardq.validation import read_result_csv  # noqa: E402
 
@@ -81,8 +85,8 @@ from wardq.validation import read_result_csv  # noqa: E402
 # Constants
 # --------------------------------------------------------------------------------------------------
 APP_TITLE = "Bengaluru ward quality"
-PAGES = ("Maps", "Simulate rank", "Map", "Ward profile", "Diagnostics", "What-if", "Compare wards",
-         "Rankings", "Scoring rule", "About")
+PAGES = ("Maps", "Simulate rank", "New year, same city", "Map", "Ward profile", "Diagnostics",
+         "What-if", "Compare wards", "Rankings", "Scoring rule", "About")
 MAP_TITLE = "Bengaluru, 198 wards (2009-2022 delimitation)"
 FEATURE_ID_KEY = "properties.WARD_NO"
 SIMPLIFY_DEG = 1e-5        # polygon simplification for display (about 1 m)
@@ -140,6 +144,7 @@ MAP_VARIABLES: dict[str, tuple[str, str]] = {
 # hover text. Only inputs with a reviewed direction (+1/-1) can be judged, so context inputs stay out.
 FRONT_LABELS = ("Water", "Environment", "Sanitation", "Mobility", "Amenities")
 FRONT_COLUMNS = {label: column for column, label in COMPONENT_LABELS.items()}
+FRONT_KEYS = tuple(FRONT_COLUMNS.values())      # the five front columns, in the Databook's order
 FRONT_FEATURES: dict[str, tuple[str, ...]] = {
     "Water": ("water_tap_treated", "water_tap_untreated", "water_within_premises", "water_near_premises",
               "water_away", "water_tubewell", "water_handpump"),
@@ -339,6 +344,10 @@ class Data:
     zone_display_medians: pd.DataFrame   # zone x feature medians in display units
     bands_official: pd.Series    # band of each ward on the official 2013 score
     bands_model: pd.Series       # band of each ward on the out-of-fold prediction
+    path: str = "shipped"        # shipped | computed | estimated (an uploaded year)
+    year: str = "2013"
+    label: str = ""              # how the numbers of this table were made, in plain words
+    final: dict | None = None    # a model retrained on the uploaded file (estimated path only)
 
 
 def _stamp(path: Path) -> int:
@@ -491,7 +500,8 @@ def normalise_name(name: str) -> str:
 
 
 @st.cache_resource(show_spinner="Loading the ward map ...")
-def _load_geometry(stamp: int, ward_info: tuple[tuple[int, str, str], ...]) -> Geometry:
+def _load_geometry(stamp: int, ward_info: tuple[tuple[int, str, str], ...],
+                   allow_fewer: bool = False) -> Geometry:
     """The 198-ward layer for display; refuses to draw if wards or names disagree with the data."""
     with open(C.GEOJSON, encoding="utf-8") as fh:
         raw = json.load(fh)
@@ -510,14 +520,16 @@ def _load_geometry(stamp: int, ward_info: tuple[tuple[int, str, str], ...]) -> G
                       "geometry": {"type": simple.geom_type,
                                    "coordinates": _round_coords(mapping(simple)["coordinates"])}})
     data_wards = {ward for ward, _, _ in ward_info}
-    if data_wards != set(shapes):
-        raise ArtefactError(f"{C.rel(C.GEOJSON)} and results/ward_table.csv disagree: wards without a polygon "
-                            f"{sorted(data_wards - set(shapes))}, polygons without data "
+    if data_wards - set(shapes):
+        raise ArtefactError(f"{C.rel(C.GEOJSON)} has no polygon for wards "
+                            f"{sorted(data_wards - set(shapes))}")
+    if not allow_fewer and set(shapes) - data_wards:
+        raise ArtefactError(f"{C.rel(C.GEOJSON)} and results/ward_table.csv disagree: polygons without data "
                             f"{sorted(set(shapes) - data_wards)}")
     # The data's ward names come from this layer and were checked against the Databook and the ward list
     # when the data were built (wardq.data); this check guards against a different layer file at run time.
     renamed = [w for w, _, name in ward_info if normalise_name(name) != normalise_name(names[w])]
-    if renamed:
+    if renamed and not allow_fewer:      # an uploaded year may use its own spellings of the names
         raise ArtefactError(f"ward names differ between {C.rel(C.GEOJSON)} and the data for wards {renamed}")
     zones: dict[str, list] = {}
     for ward, zone, _ in ward_info:
@@ -527,9 +539,10 @@ def _load_geometry(stamp: int, ward_info: tuple[tuple[int, str, str], ...]) -> G
     return Geometry({"type": "FeatureCollection", "features": feats}, names, ward_lines, zone_lines)
 
 
-def load_geometry(wards: pd.DataFrame) -> Geometry:
+def load_geometry(wards: pd.DataFrame, allow_fewer: bool = False) -> Geometry:
+    """The ward layer for display. An uploaded year may cover fewer than the 198 wards (allow_fewer)."""
     info = tuple((int(w), str(z), str(n)) for w, z, n in zip(wards.index, wards["zone"], wards["ward_name"]))
-    return _load_geometry(_stamp(C.GEOJSON), info)
+    return _load_geometry(_stamp(C.GEOJSON), info, allow_fewer)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -537,6 +550,26 @@ def load_geometry(wards: pd.DataFrame) -> Geometry:
 # --------------------------------------------------------------------------------------------------
 def ward_title(data: Data, ward: int) -> str:
     return f"Ward {ward} · {data.wards.at[ward, 'ward_name']}"
+
+
+def has_model(data: Data) -> bool:
+    """True when the table carries model numbers (the shipped file, or a retrained uploaded file)."""
+    return data.path != "computed"
+
+
+def rank_label(data: Data) -> str:
+    """The label of the rank: the official 2013 rank, or the rank of an uploaded year's total."""
+    return RANK_LABEL if data.path == "shipped" else f"Rank by the total, {data.year}"
+
+
+def official_label(data: Data) -> str:
+    """The label of the total: the published 2013 score, or the total computed for an uploaded year."""
+    return OFFICIAL_LABEL if data.path == "shipped" else f"Total, {data.year} (official rule)"
+
+
+def model_for(data: Data) -> dict:
+    """The model behind the numbers: the shipped final model, or the one retrained on the uploaded file."""
+    return data.final if data.final else load_final_model()
 
 
 def tie_count(data: Data, ward: int) -> int:
@@ -828,8 +861,22 @@ def whatif_change(final: dict, wi: WhatIf) -> tuple[dict, pd.DataFrame]:
 # --------------------------------------------------------------------------------------------------
 # Figures
 # --------------------------------------------------------------------------------------------------
+def map_label(data: Data, variable: str) -> str:
+    """The name of a map variable on this data: the 2013 names for the frozen file, its own year otherwise."""
+    if data.path == "shipped":
+        return variable
+    column, _ = MAP_VARIABLES[variable]
+    if column == "wqs_2013":
+        return official_label(data)
+    front = COMPONENT_LABELS.get(column)
+    if front:
+        return f"{front}, {data.year} (as uploaded)"
+    return variable
+
+
 def map_figure(data: Data, geo: Geometry, variable: str, selected: int | None, show_zones: bool) -> go.Figure:
     """Choropleth of one ward_table column on the 198-ward layer (joined on properties.WARD_NO)."""
+    label = map_label(data, variable)
     column, kind = MAP_VARIABLES[variable]
     t = data.wards
     z = t[column].astype(float)
@@ -848,13 +895,13 @@ def map_figure(data: Data, geo: Geometry, variable: str, selected: int | None, s
         geojson=geo.geojson, featureidkey=FEATURE_ID_KEY, locations=t.index.to_numpy(dtype=int),
         z=z.to_numpy(), zmin=zmin, zmax=zmax, colorscale=scale,
         marker_line_color="rgba(255,255,255,0.75)", marker_line_width=0.5,
-        colorbar=dict(title=dict(text=variable.split(":")[0].split(" (")[0], side="right"), thickness=12,
+        colorbar=dict(title=dict(text=label.split(":")[0].split(" (")[0], side="right"), thickness=12,
                       len=0.75),
         customdata=custom,
         hovertemplate=("<b>Ward %{customdata[0]} · %{customdata[1]}</b><br>Zone: %{customdata[2]}<br>"
-                       f"{variable}: %{{z:.2f}}<br>{OFFICIAL_LABEL}: %{{customdata[3]}}<br>"
+                       f"{label}: %{{z:.2f}}<br>{official_label(data)}: %{{customdata[3]}}<br>"
                        f"{OOF_LABEL}: %{{customdata[4]}} (80% interval %{{customdata[5]}})<extra></extra>"),
-        name=variable))
+        name=label))
     if show_zones:
         lons, lats = [], []
         for zlon, zlat in geo.zone_lines.values():
@@ -886,7 +933,9 @@ def front_weakest(data: Data, front: str) -> dict[int, list[tuple[str, str]]]:
     feature dictionary: rank 1 is the least favourable value (the lowest for +1, the highest for -1).
     Ties keep the dictionary order, so the choice is the same on every run.
     """
-    feats = list(FRONT_FEATURES[front])
+    feats = [f for f in FRONT_FEATURES[front] if f in data.X.columns]
+    if not feats:
+        return {}                      # an uploaded year has front scores only, not the indicators
     worse = pd.DataFrame(index=data.X.index)
     for f in feats:
         up = int(data.dictionary.at[f, "direction"]) > 0
@@ -912,25 +961,31 @@ def front_map_figure(data: Data, geo: Geometry, front: str, selected: int | None
     t = data.wards
     z = t[column].astype(float)
     weak = front_weakest(data, front)
-    custom = np.column_stack([
-        t.index.astype(str), t["ward_name"], t["zone"], t["wqs_2013"].map("{:.2f}".format),
-        t["pred_oof"].map("{:.2f}".format),
-        [display_label(weak[int(w)][0][0], data.dictionary) for w in t.index],
-        [weak[int(w)][0][1] for w in t.index],
-        [display_label(weak[int(w)][1][0], data.dictionary) for w in t.index],
-        [weak[int(w)][1][1] for w in t.index]])
+    head = [t.index.astype(str), t["ward_name"], t["zone"], t["wqs_2013"].map("{:.2f}".format),
+            t["pred_oof"].map("{:.2f}".format)]
+    if weak:
+        custom = np.column_stack(head + [
+            [display_label(weak[int(w)][0][0], data.dictionary) for w in t.index],
+            [weak[int(w)][0][1] for w in t.index],
+            [display_label(weak[int(w)][1][0], data.dictionary) for w in t.index],
+            [weak[int(w)][1][1] for w in t.index]])
+        hover = ("<b>Ward %{customdata[0]} · %{customdata[1]}</b><br>Zone: %{customdata[2]}<br>"
+                 f"{front}, {data.year}: %{{z:.2f}}<br>{OFFICIAL_LABEL}: %{{customdata[3]}}<br>"
+                 f"{OOF_LABEL}: %{{customdata[4]}}<br>"
+                 "Two indicators with the least favourable position in the city:<br>"
+                 "%{customdata[5]}: %{customdata[6]}<br>%{customdata[7]}: %{customdata[8]}"
+                 "<extra></extra>")
+    else:
+        custom = np.column_stack(head[:4])
+        hover = ("<b>Ward %{customdata[0]} · %{customdata[1]}</b><br>Zone: %{customdata[2]}<br>"
+                 f"{front}, {data.year}: %{{z:.2f}}<br>Total, computed by the official rule: "
+                 "%{customdata[3]}<extra></extra>")
     fig = go.Figure(go.Choropleth(
         geojson=geo.geojson, featureidkey=FEATURE_ID_KEY, locations=t.index.to_numpy(dtype=int),
         z=z.to_numpy(), zmin=0.0, zmax=10.0, colorscale=SEQUENTIAL,
         marker_line_color="rgba(255,255,255,0.75)", marker_line_width=0.5,
-        colorbar=dict(title=dict(text=f"{front}, 2013", side="right"), thickness=12, len=0.75),
-        customdata=custom,
-        hovertemplate=("<b>Ward %{customdata[0]} · %{customdata[1]}</b><br>Zone: %{customdata[2]}<br>"
-                       f"{front}, 2013: %{{z:.2f}}<br>{OFFICIAL_LABEL}: %{{customdata[3]}}<br>"
-                       f"{OOF_LABEL}: %{{customdata[4]}}<br>"
-                       "Two indicators with the least favourable position in the city:<br>"
-                       "%{customdata[5]}: %{customdata[6]}<br>%{customdata[7]}: %{customdata[8]}"
-                       "<extra></extra>"),
+        colorbar=dict(title=dict(text=f"{front}, {data.year}", side="right"), thickness=12, len=0.75),
+        customdata=custom, hovertemplate=hover,
         name=f"{front}, 2013"))
     if show_zones:
         lons, lats = [], []
@@ -1015,15 +1070,656 @@ def components_figure(data: Data, wards: list[int]) -> go.Figure:
 # --------------------------------------------------------------------------------------------------
 # Pages
 # --------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
+# A new year for the same city: the file is read in the session only and never written to disk
+# --------------------------------------------------------------------------------------------------
+MIN_UPLOAD_WARDS = 50        # fewer wards: the estimated path refuses, the computed path warns
+N_BOOT_COEF = 500            # ward-bootstrap refits for the what-if range of a retrained model
+CHANGE_LEVEL = 0.90          # level of that range (as in scripts/05_train_final_model.py)
+FRONT_ALIASES: dict[str, tuple[str, ...]] = {
+    "water_2013": ("water", "water_2013", "water_score", "water_front", "water_2013_score"),
+    "environment_2013": ("environment", "environment_2013", "environment_score", "environment_front",
+                         "environment_2013_score", "env", "env_2013"),
+    "sanitation_2013": ("sanitation", "sanitation_2013", "sanitation_score", "sanitation_front",
+                        "sanitation_2013_score"),
+    "mobility_2013": ("mobility", "mobility_2013", "mobility_score", "mobility_front",
+                      "mobility_2013_score"),
+    "amenities_2013": ("amenities", "amenities_2013", "amenities_score", "amenities_front",
+                       "amenities_2013_score", "amenity", "amenity_2013"),
+}
+WARD_ALIASES = ("ward_no", "ward_number", "wardno", "ward_id", "ward", "wards", "no")
+NAME_ALIASES = ("ward_name", "wardname", "name", "name_of_ward", "ward_label")
+YEAR_ALIASES = ("year", "survey_year", "round", "data_year")
+TOTAL_ALIASES = ("total", "total_score", "wqs", "wqs_total", "wqs_2013", "overall", "overall_score",
+                 "score", "ward_score", "measured_total")
+TEMPLATE_COLUMNS = ("ward_no", "ward_name", "year", "water", "environment", "sanitation", "mobility",
+                    "amenities")
+TEMPLATE_ROWS = ((1, "Kempegowda Ward", 2023, 6.10, 5.20, 4.80, 5.40, 3.90),
+                 (2, "Chowdeshwari", 2023, 5.40, 6.00, 5.10, 4.70, 4.30),
+                 (3, "Atturu", 2023, 4.20, 5.50, 6.30, 5.00, 4.60))
+UPLOAD_LIMITS = (
+    "The five front scores must be built with Janaagraha's own indicator rules. Those rules are not "
+    "published, so this page accepts front scores but cannot make them from a raw survey.\n"
+    "A new year's bands have not been checked against a real survey: between the real 2010 and 2013 "
+    "rounds the same band held for 32% of wards and a ward stayed within one band 75% of the time.\n"
+    "The model cannot separate wards inside the core; those wards keep the core caveat.")
+
+
+def _norm(name) -> str:
+    """Column name for matching: lower case, any run of punctuation and spaces becomes one underscore."""
+    return re.sub(r"[^a-z0-9]+", "_", str(name).strip().lower()).strip("_")
+
+
+def _columns(df: pd.DataFrame) -> dict[str, str]:
+    """Normalised name -> the column name as it appears in the file."""
+    return {_norm(c): str(c) for c in df.columns}
+
+
+def _alias_hit(columns: dict[str, str], aliases) -> str | None:
+    for alias in aliases:
+        if alias in columns:
+            return columns[alias]
+    return None
+
+
+def _number(raw) -> float | None:
+    text = str(raw).strip().replace(",", "")
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def _read_upload(raw: bytes) -> pd.DataFrame:
+    """A CSV from memory (the bytes of the uploader); nothing is written to disk."""
+    try:
+        df = pd.read_csv(io.BytesIO(raw), dtype=str, keep_default_na=False)
+    except Exception as err:                                   # any parser error is reported plainly
+        raise ValueError(f"The file cannot be read as CSV: {err}") from err
+    if df.empty or not len(df.columns):
+        raise ValueError("The file has no rows or no columns.")
+    return df
+
+
+@dataclass
+class Upload:
+    """One uploaded file, read into memory. ``kind`` says which path the numbers take."""
+    kind: str                     # "fronts" (official rule) or "indicators" (model retrained on the file)
+    table: pd.DataFrame           # index ward_no; fronts and, on the estimated path, the model inputs
+    matched: dict[str, str]       # canonical column -> the uploaded column it was matched to
+    year: str                     # the year in the file, or "" when the file gives none
+    name_column: str | None
+    problems: list[str]           # each one stops the page
+    warnings: list[str]
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+    @property
+    def n_wards(self) -> int:
+        return len(self.table)
+
+
+def _check_wards(values: list[str], layer_wards: pd.Index, refuse_below: bool) -> tuple[list[int], list[str], list[str]]:
+    """Ward numbers of the upload: whole, unique and in the map layer. Plain messages for each problem."""
+    problems: list[str] = []
+    warnings: list[str] = []
+    seen: set[int] = set()
+    wards: list[int] = []
+    for pos, raw in enumerate(values):
+        text = str(raw).strip()
+        if not text:
+            problems.append(f"Row {pos + 1} has no ward number.")
+            continue
+        number = _number(text)
+        if number is None or number != int(number):
+            problems.append(f"Ward '{text}' is not a whole number.")
+            continue
+        ward = int(number)
+        if ward in seen:
+            problems.append(f"Ward {ward} appears more than once.")
+            continue
+        if ward not in set(layer_wards):
+            problems.append(f"Ward {ward} is not one of the {len(layer_wards)} wards in the map layer.")
+            continue
+        seen.add(ward)
+        wards.append(ward)
+    if len(wards) < MIN_UPLOAD_WARDS:
+        message = (f"Only {len(wards)} usable wards. "
+                   + ("The model needs at least " if refuse_below else "The bands hold about a fifth of the ")
+                   + (f"{MIN_UPLOAD_WARDS} wards to be retrained." if refuse_below
+                      else "wards, so with so few wards a band is weak."))
+        (problems if refuse_below else warnings).append(message)
+    return wards, problems, warnings
+
+
+def _read_year(df: pd.DataFrame, columns: dict[str, str]) -> str:
+    column = _alias_hit(columns, YEAR_ALIASES)
+    if column is None:
+        return ""
+    values = [str(v).strip() for v in df[column] if str(v).strip()]
+    return values[0] if values else ""
+
+
+def parse_fronts_upload(raw: bytes, layer_wards: pd.Index) -> Upload:
+    """Read a file of five front scores for one year; the total follows the official rule."""
+    try:
+        df = _read_upload(raw)
+    except ValueError as err:
+        return Upload("fronts", pd.DataFrame(), {}, "", None, [str(err)], [])
+    columns = _columns(df)
+    problems: list[str] = []
+    warnings: list[str] = []
+    matched: dict[str, str] = {}
+    ward_col = _alias_hit(columns, WARD_ALIASES)
+    name_col = _alias_hit(columns, NAME_ALIASES)
+    if ward_col is None:
+        problems.append("I found no ward-number column. Name it ward_no.")
+    for label in FRONT_LABELS:
+        key = FRONT_COLUMNS[label]
+        hit = _alias_hit(columns, FRONT_ALIASES[key])
+        if hit is None:
+            problems.append(f"I found no column for {label}. Accepted names: "
+                            f"{', '.join(FRONT_ALIASES[key])}.")
+        else:
+            matched[key] = hit
+    if problems:
+        return Upload("fronts", pd.DataFrame(), matched, _read_year(df, columns), name_col, problems, warnings)
+
+    wards, ward_problems, ward_warnings = _check_wards([str(v) for v in df[ward_col]], layer_wards,
+                                                      refuse_below=False)
+    problems += ward_problems
+    warnings += ward_warnings
+    records = []
+    used: set[int] = set()
+    for pos, raw_ward in enumerate(df[ward_col]):
+        number = _number(raw_ward)
+        if number is None or number != int(number) or int(number) not in set(layer_wards):
+            continue                                           # already reported by _check_wards
+        ward = int(number)
+        if ward not in wards or ward in used:
+            continue                                           # a duplicate or an unusable row
+        values = {}
+        for label in FRONT_LABELS:
+            key = FRONT_COLUMNS[label]
+            raw_value = df[matched[key]].iloc[pos]
+            value = _number(raw_value)
+            if value is None:
+                problems.append(f"Ward {ward}: '{raw_value}' in {matched[key]} is not a number.")
+            elif not (0.0 <= value <= 10.0):
+                problems.append(f"Ward {ward}: {label} is {value:g}, outside 0 to 10.")
+            else:
+                values[key] = value
+        if len(values) != len(FRONT_KEYS):
+            continue
+        records.append({"ward_no": ward, "ward_name": str(df[name_col].iloc[pos]).strip() if name_col else "",
+                        **values})
+        used.add(ward)
+    if problems:
+        return Upload("fronts", pd.DataFrame(), matched, _read_year(df, columns), name_col, problems, warnings)
+    table = pd.DataFrame(records).set_index("ward_no")[["ward_name", *FRONT_KEYS]]
+    table["total"] = table[list(FRONT_KEYS)].mean(axis=1).round(2)      # the Databook's two decimals
+    return Upload("fronts", table, matched, _read_year(df, columns), name_col, [], warnings)
+
+
+def parse_indicators_upload(raw: bytes, layer_wards: pd.Index, features: list[str]) -> Upload:
+    """Read a file of the model inputs plus a measured total for one year (the estimated path)."""
+    try:
+        df = _read_upload(raw)
+    except ValueError as err:
+        return Upload("indicators", pd.DataFrame(), {}, "", None, [str(err)], [])
+    columns = _columns(df)
+    problems: list[str] = []
+    warnings: list[str] = []
+    matched: dict[str, str] = {}
+    ward_col = _alias_hit(columns, WARD_ALIASES)
+    name_col = _alias_hit(columns, NAME_ALIASES)
+    total_col = _alias_hit(columns, TOTAL_ALIASES)
+    if ward_col is None:
+        problems.append("I found no ward-number column. Name it ward_no.")
+    if total_col is None:
+        problems.append("I found no measured total column. Name it total.")
+    for feature in features:
+        hit = columns.get(_norm(feature))
+        if hit is None:
+            problems.append(f"I found no column for {feature}, one of the {len(features)} model inputs.")
+        else:
+            matched[feature] = hit
+    for label in FRONT_LABELS:
+        key = FRONT_COLUMNS[label]
+        hit = _alias_hit(columns, FRONT_ALIASES[key])
+        if hit is not None:
+            matched[key] = hit
+    if problems:
+        return Upload("indicators", pd.DataFrame(), matched, _read_year(df, columns), name_col, problems, [])
+
+    wards, ward_problems, ward_warnings = _check_wards([str(v) for v in df[ward_col]], layer_wards,
+                                                      refuse_below=True)
+    problems += ward_problems
+    warnings += ward_warnings
+    if problems:
+        return Upload("indicators", pd.DataFrame(), matched, _read_year(df, columns), name_col, problems, warnings)
+    rows = {feature: [] for feature in features}
+    totals: list[float] = []
+    fronts: dict[str, list[float]] = {key: [] for key in FRONT_KEYS}
+    names: list[str] = []
+    used: list[int] = []
+    for pos, raw_ward in enumerate(df[ward_col]):
+        number = _number(raw_ward)
+        if number is None or number != int(number) or int(number) not in set(layer_wards):
+            continue
+        ward = int(number)
+        if ward not in wards or ward in used:
+            continue
+        row_ok = True
+        for feature in features:
+            raw_value = df[matched[feature]].iloc[pos]
+            value = _number(raw_value)
+            if value is None:
+                problems.append(f"Ward {ward}: '{raw_value}' in {matched[feature]} is not a number.")
+                row_ok = False
+        total = _number(df[total_col].iloc[pos])
+        if total is None:
+            problems.append(f"Ward {ward}: '{df[total_col].iloc[pos]}' in {total_col} is not a number.")
+            row_ok = False
+        elif not (0.0 <= total <= 10.0):
+            problems.append(f"Ward {ward}: the measured total is {total:g}, outside 0 to 10.")
+            row_ok = False
+        if not row_ok:
+            continue
+        for feature in features:
+            rows[feature].append(float(_number(df[matched[feature]].iloc[pos])))
+        for key in FRONT_KEYS:
+            value = _number(df[matched[key]].iloc[pos]) if key in matched else None
+            fronts[key].append(np.nan if value is None else float(value))
+        totals.append(float(total))
+        names.append(str(df[name_col].iloc[pos]).strip() if name_col else "")
+        used.append(ward)
+    if problems:
+        return Upload("indicators", pd.DataFrame(), matched, _read_year(df, columns), name_col, problems, warnings)
+    table = pd.DataFrame(rows, index=pd.Index(used, name="ward_no"), columns=features)[features]
+    table["ward_name"] = names
+    table["total"] = totals
+    for key in FRONT_KEYS:
+        if key in matched:
+            table[key] = fronts[key]
+    return Upload("indicators", table, matched, _read_year(df, columns), name_col, [], warnings)
+
+
+def _rank(scores: pd.Series) -> pd.Series:
+    """Tie-aware rank, 1 = the highest score (equal scores share the best rank)."""
+    return scores.rank(method="min", ascending=False).astype(int)
+
+
+def _bootstrap_coefs(pipe, X: pd.DataFrame, y: np.ndarray, n_boot: int, seed: int) -> np.ndarray:
+    """Ward-bootstrap refits of the final ridge at its fixed penalty, as [intercept, coef per input]."""
+    scaler = pipe.named_steps["scale"]
+    z = (X.to_numpy(float) - scaler.mean_) / scaler.scale_
+    a = np.column_stack([np.ones(len(z)), z])
+    alpha = float(pipe.named_steps["model"].alpha_)
+    penalty = np.diag([0.0] + [1.0] * (a.shape[1] - 1))
+    rng = np.random.default_rng(seed)
+    out = np.empty((n_boot, a.shape[1]))
+    for b in range(n_boot):
+        i = rng.integers(0, len(y), len(y))
+        ab = a[i]
+        out[b] = np.linalg.solve(ab.T @ ab + alpha * penalty, ab.T @ np.asarray(y, float)[i])
+    return out
+
+
+def fit_uploaded_model(X: pd.DataFrame, y: np.ndarray) -> tuple[dict, dict]:
+    """Retrain the project's final pipeline on an uploaded file; returns (final model dict, report)."""
+    X = X.astype(float)
+    y = np.asarray(y, float)
+    pipe = M.make_model(M.FINAL_MODEL).fit(X, y)
+    oof = np.full(len(y), np.nan)
+    from sklearn.model_selection import KFold
+    for train, test in KFold(n_splits=5, shuffle=True, random_state=C.SEED).split(np.arange(len(y))):
+        fold = M.make_model(M.FINAL_MODEL).fit(X.iloc[train], y[train])
+        oof[test] = np.ravel(fold.predict(X.iloc[test]))
+    report = V.metrics(y, oof)
+    cvplus = U.CVPlus().fit(X, y)
+    _, pi_lo, pi_hi = cvplus.predict_interval(X, level=C.PI_LEVEL)
+    final = {"pipeline": pipe, "features": list(X.columns),
+             "alpha": float(pipe.named_steps["model"].alpha_), "cvplus": cvplus,
+             "bootstrap_coefs": _bootstrap_coefs(pipe, X, y, N_BOOT_COEF, int(C.SEED)),
+             "bootstrap_level": float(CHANGE_LEVEL),
+             "train_ranges": {"min": X.min().to_dict(), "max": X.max().to_dict()},
+             "medians": X.median().to_dict(), "n_train": int(len(y)), "uploaded": True}
+    return final, {"oof": oof, "pi_lo": np.asarray(pi_lo, float), "pi_hi": np.asarray(pi_hi, float),
+                   "report": report}
+
+
+def uploaded_diagnostics(final: dict, X: pd.DataFrame, dictionary: pd.DataFrame,
+                         wards: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The area of lack for a retrained model: its own linear contributions, grouped by domain."""
+    feats = list(final["features"])
+    pipe = final["pipeline"]
+    per_unit = pd.Series(np.ravel(pipe.named_steps["model"].coef_) / pipe.named_steps["scale"].scale_,
+                         index=feats)
+    medians = X.median()
+    contrib = X.subtract(medians, axis=1).multiply(per_unit, axis=1)
+    groups = dictionary["compositional_group"]
+    diag_rows, deficit_rows = [], []
+    for ward in wards.index:
+        sums: dict[str, float] = {}
+        for feature in feats:
+            direction = int(dictionary.at[feature, "direction"])
+            domain = str(dictionary.at[feature, "domain"])
+            coef = float(per_unit[feature])
+            if direction == 0:
+                key, kind = CONTEXT_GROUP, "context"
+            elif np.sign(coef) != direction:
+                key, kind = NOT_INTERPRETED_GROUP, "not_interpreted"
+            else:
+                key, kind = domain, "service"
+            sums.setdefault(key, 0.0)
+            sums[key] += float(contrib.at[ward, feature])
+        for key, total in sums.items():
+            kind = ("service" if key not in (CONTEXT_GROUP, NOT_INTERPRETED_GROUP)
+                    else "context" if key == CONTEXT_GROUP else "not_interpreted")
+            diag_rows.append({"ward_no": ward, "domain": key, "kind": kind,
+                              "n_features": sum(1 for f in feats if str(dictionary.at[f, "domain"]) == key),
+                              "contrib_mean": total, "contrib_sd": 0.0, "n_repeats": 1,
+                              "n_repeats_le_minus_tau": int(total <= -C.TAU),
+                              "share_repeats_le_minus_tau": 1.0 if total <= -C.TAU else 0.0,
+                              "material": bool(total <= -C.TAU and kind == "service")})
+        material = [k for k, v in sums.items()
+                    if v <= -C.TAU and k not in (CONTEXT_GROUP, NOT_INTERPRETED_GROUP)]
+        material.sort(key=lambda k: sums[k])
+        items = []
+        for feature in feats:
+            direction = int(dictionary.at[feature, "direction"])
+            if direction == 0 or str(dictionary.at[feature, "domain"]) not in material:
+                continue
+            if np.sign(float(per_unit[feature])) != direction:
+                continue
+            value, mid = float(X.at[ward, feature]), float(medians[feature])
+            less_favourable = value < mid if direction > 0 else value > mid
+            amount = float(contrib.at[ward, feature])
+            if less_favourable and amount <= -C.TAU_INDICATOR:
+                items.append({"feature": feature, "domain": str(dictionary.at[feature, "domain"]),
+                              "value": value, "city_median": mid, "contrib_mean": amount})
+        items.sort(key=lambda it: it["contrib_mean"])
+        deficit_rows.append({
+            "ward_no": ward, "ward_name": str(wards.at[ward, "ward_name"]),
+            "main_deficit_domain": material[0] if material else NO_DEFICIT,
+            "main_deficit_contrib_mean": float(sums[material[0]]) if material else 0.0,
+            "n_material": len(material), "material_domains": json.dumps(material),
+            "n_indicators": len(items), "indicators": json.dumps(items),
+            "summary": (f"{material[0]}: {sums[material[0]]:+.2f} WQS points under the model"
+                        if material else "No material deficit")})
+    return pd.DataFrame(diag_rows), pd.DataFrame(deficit_rows).set_index("ward_no")
+
+
+def build_uploaded_data(upload: Upload, base: Data) -> tuple[Data, dict]:
+    """
+    A Data object for an uploaded year, so the existing pages show it unchanged.
+
+    Front scores only: the total is computed by the official rule, and no model is used.
+    Indicators and a measured total: the pipeline is retrained on the file, and the pages say so.
+    """
+    wards_no = pd.Index(upload.table.index, name="ward_no")
+    source = base.wards.reindex(wards_no)
+    w = pd.DataFrame(index=wards_no)
+    w["ward_name"] = [str(upload.table.at[x, "ward_name"]).strip() or str(source.at[x, "ward_name"])
+                       for x in wards_no]
+    w["zone"] = source["zone"].to_numpy()
+    w["outer_zone"] = source["outer_zone"].to_numpy()
+    w["constituency"] = source["constituency"].to_numpy()
+    w["wqs_2013"] = upload.table["total"].to_numpy(dtype=float)
+    w["rank_2013"] = _rank(w["wqs_2013"]).to_numpy()
+    w["rank_2013_databook"] = w["rank_2013"]
+    for key in FRONT_KEYS:
+        if key in upload.table:
+            w[key] = upload.table[key].to_numpy(dtype=float)
+    X = pd.DataFrame(index=wards_no)
+    final: dict = {}
+    if upload.kind == "fronts":
+        w["pred_oof"] = np.nan
+        w["pi80_lo"] = np.nan
+        w["pi80_hi"] = np.nan
+        w["residual"] = np.nan
+        metrics = dict(base.metrics)
+        diagnostics = base.diagnostics.iloc[0:0].copy()
+        deficits = base.deficits.iloc[0:0].copy()
+        path = "computed"
+    else:
+        features = list(base.X.columns)
+        X = upload.table[features].astype(float)
+        final, fit = fit_uploaded_model(X, upload.table["total"].to_numpy(dtype=float))
+        w["pred_oof"] = fit["oof"]
+        w["pi80_lo"] = fit["pi_lo"]
+        w["pi80_hi"] = fit["pi_hi"]
+        w["residual"] = w["wqs_2013"] - w["pred_oof"]
+        core = w["outer_zone"] == 0
+        core_skill = {"n": int(core.sum()), "r2_around_group_mean": float("nan"), "spearman": float("nan")}
+        if core.sum() >= 3:
+            m = V.metrics(w.loc[core, "wqs_2013"], w.loc[core, "pred_oof"])
+            core_skill.update({"r2_around_group_mean": m["r2"], "spearman": m["spearman"]})
+        report = fit["report"]
+        metrics = {"random_cv": {"n_repeats": 1, "r2_mean": report["r2"], "r2_sd": float("nan"),
+                                "r2_ci95": [float("nan"), float("nan")], "rmse": report["rmse"],
+                                "mae": report["mae"], "spearman": report["spearman"],
+                                "bottom20_precision": report["bottom20_precision"]},
+                   "within_group": {"core": core_skill, "outer": {"n": int((~core).sum()),
+                                                                    "r2_around_group_mean": float("nan"),
+                                                                    "spearman": float("nan")}},
+                   "generated_by": "the dashboard, from the uploaded file"}
+        diagnostics, deficits = uploaded_diagnostics(final, X, base.dictionary, w)
+        path = "estimated"
+    shown = pd.DataFrame({f: to_display(f, X[f].to_numpy()) for f in X.columns}, index=X.index)
+    display_medians = shown.median() if X.shape[1] else pd.Series(dtype=float)
+    zone_display_medians = (shown.groupby(w["zone"]).median() if X.shape[1]
+                            else pd.DataFrame(index=sorted(w["zone"].unique())))
+    bands_official = band_positions(w["wqs_2013"])
+    bands_model = (band_positions(w["pred_oof"].dropna()) if w["pred_oof"].notna().any()
+                   else pd.Series(index=wards_no, dtype=object))
+    year = upload.year or "the uploaded year"
+    label = (f"computed by the official rule, not measured ({year})" if path == "computed"
+             else f"estimated by a model trained on the frozen file ({year})")
+    data = Data(w, X, base.dictionary.loc[list(X.columns)] if X.shape[1] else base.dictionary.iloc[0:0].copy(),
+                diagnostics, deficits, metrics, X.median() if X.shape[1] else pd.Series(dtype=float),
+                display_medians, zone_display_medians, bands_official, bands_model, path=path, year=str(year),
+                label=label, final=final)
+    return data, final
+
+
+def template_csv() -> str:
+    """The template a person fills in: the exact five front column names and three example rows."""
+    lines = [",".join(TEMPLATE_COLUMNS)]
+    lines += [",".join(str(v) for v in row) for row in TEMPLATE_ROWS]
+    return "\n".join(lines) + "\n"
+
+
+def crosswalk_from_layer(raw: bytes) -> pd.DataFrame:
+    """
+    Area-weighted crosswalk from a new boundary file to the 198 old wards.
+
+    For each new ward the old ward with the largest overlap is given, with the share of the new ward's area
+    it covers. A new ward that splits between two or more old wards is flagged; a new ward that overlaps
+    none of them (or less than 5% of its own area) is left without a match. Nothing is guessed.
+    """
+    try:
+        layer = json.loads(raw.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as err:
+        raise ValueError(f"The boundary file is not GeoJSON: {err}") from err
+    feats = layer.get("features") if isinstance(layer, dict) else None
+    if not feats:
+        raise ValueError("The boundary file has no features.")
+    with open(C.GEOJSON, encoding="utf-8") as fh:
+        old_raw = json.load(fh)
+    old = {int(f["properties"]["WARD_NO"]): shapely.make_valid(shape(f["geometry"]))
+           for f in old_raw["features"]}
+    old_names = {int(f["properties"]["WARD_NO"]): str(f["properties"]["WARD_NAME"])
+                 for f in old_raw["features"]}
+    rows = []
+    for pos, feat in enumerate(feats):
+        props = feat.get("properties") or {}
+        number = props.get("WARD_NO", props.get("ward_no", props.get("WARD_NO_2022", pos + 1)))
+        name = props.get("WARD_NAME", props.get("ward_name", props.get("name", "")))
+        geometry = feat.get("geometry")
+        if not geometry:
+            raise ValueError(f"Feature {pos + 1} has no geometry.")
+        geom = shapely.make_valid(shape(geometry))
+        area = float(geom.area)
+        overlaps = []
+        for ward, old_geom in old.items():
+            if geom.intersects(old_geom):
+                share = float(geom.intersection(old_geom).area) / area if area else 0.0
+                if share > 1e-6:
+                    overlaps.append((ward, share))
+        overlaps.sort(key=lambda pair: -pair[1])
+        covered = min(sum(share for _, share in overlaps), 1.0)
+        best = overlaps[0] if overlaps else None
+        second = overlaps[1] if len(overlaps) > 1 else None
+        if covered < 0.05:
+            status = "no match"
+        elif second is not None and second[1] >= 0.10:
+            status = "split between two or more old wards"
+        else:
+            status = "one old ward"
+        rows.append({"New ward": number, "Name in the file": str(name),
+                     "Old ward": best[0] if best else None,
+                     "Old ward name": old_names[best[0]] if best else "no match",
+                     "Share of the new ward (%)": round(100 * best[1], 1) if best else None,
+                     "Second old ward": second[0] if second else None,
+                     "Share of the second (%)": round(100 * second[1], 1) if second else None,
+                     "Status": status})
+    return pd.DataFrame(rows)
+
+
+def front_match_table(upload: Upload) -> pd.DataFrame:
+    """Which column of the uploaded file was read as which front, in the page's own words."""
+    labels = {column: label for label, column in FRONT_COLUMNS.items()}
+    return pd.DataFrame([{"Front": labels[key], "Column it matched in your file": upload.matched[key]}
+                         for key in FRONT_KEYS if key in upload.matched])
+
+
+def page_new_year(data: Data, ward: int) -> None:
+    """Accept one uploaded year for this city, then show the normal pages for it."""
+    st.header("New year, same city")
+    st.markdown(
+        "**Two ways in.** Path 1: a file of the five front scores for one year. The 2013 score is the plain "
+        "average of the five front scores (see Scoring rule), so the total for that year is **computed by "
+        "the official rule, not measured, and no model is needed**. Path 2: a file of the model inputs and "
+        "a measured total; the model is retrained on your file and its pages say so. A page always says "
+        "which path made its numbers: path 1 pages carry computed by the official rule, not measured (year), "
+        "and path 2 pages carry estimated by a model trained on the frozen file (year), with the interval.")
+    st.download_button("Download the template CSV (three example rows)", template_csv(),
+                       file_name="ward_front_scores_template.csv", mime="text/csv", key="ny_template")
+    with st.expander("What this page cannot do, in plain words"):
+        st.markdown(UPLOAD_LIMITS)
+
+    st.subheader("Path 1: five front scores, total computed by the official rule")
+    st.caption("The file needs ward_no and the five fronts. A ward name and a year column are optional. "
+               "Column names are matched without regard to case or spaces (for example Water, WATER or "
+               "water score).")
+    fronts_file = st.file_uploader("CSV of front scores for one year", type=["csv"], key="ny_fronts_file")
+    if fronts_file is not None:
+        upload = parse_fronts_upload(fronts_file.getvalue(), data.wards.index)
+        for message in upload.problems:
+            st.error(message)
+        for message in upload.warnings:
+            st.warning(message)
+        if upload.matched:
+            st.dataframe(front_match_table(upload), hide_index=True, key="ny_matched")
+        if upload.ok:
+            st.caption(f"{upload.n_wards} wards; year {upload.year or 'not given'}. Totals are shown to two "
+                       "decimals and are computed by the official rule, not measured.")
+            preview = upload.table.reset_index().copy()
+            preview["total"] = preview["total"].map("{:.2f}".format)
+            st.dataframe(preview.head(10), hide_index=True, key="ny_fronts_preview")
+            if st.button("Use this year on the normal pages", key="ny_use_fronts"):
+                new, _ = build_uploaded_data(upload, load_data())
+                st.session_state["year_data"] = new
+                st.session_state["ward_uploaded"] = int(new.wards.index[0])
+                st.session_state["map_variable"] = list(MAP_VARIABLES)[0]
+                st.rerun()
+
+    st.subheader("Path 2: the model inputs and a measured total")
+    st.caption("The file needs ward_no, the 105 model inputs (the column names in the feature dictionary) and "
+               "a measured total (total, score or wqs). Fewer than 50 wards is refused. The cross-validated "
+               "R² is reported before any page opens.")
+    indic_file = st.file_uploader("CSV of model inputs and a measured total", type=["csv"], key="ny_indic_file")
+    if indic_file is not None:
+        upload2 = parse_indicators_upload(indic_file.getvalue(), data.wards.index, list(data.X.columns))
+        for message in upload2.problems:
+            st.error(message)
+        for message in upload2.warnings:
+            st.warning(message)
+        if upload2.ok:
+            st.caption(f"{upload2.n_wards} wards; year {upload2.year or 'not given'}. Fewer than "
+                       f"{MIN_UPLOAD_WARDS} wards is refused.")
+            if st.button(f"Retrain on these {upload2.n_wards} wards and report the cross-validated R²",
+                         key="ny_retrain"):
+                with st.spinner("Fitting the pipeline on your file ..."):
+                    _, fit = fit_uploaded_model(upload2.table[list(data.X.columns)].astype(float),
+                                               upload2.table["total"].to_numpy(dtype=float))
+                st.session_state["ny_report"] = fit["report"]
+                st.session_state["ny_report_rows"] = upload2.n_wards
+            report = st.session_state.get("ny_report")
+            if report and st.session_state.get("ny_report_rows") == upload2.n_wards:
+                st.metric("Cross-validated R² on your file (5-fold, out of fold)", f"{report['r2']:.2f}",
+                          border=True)
+                st.metric("RMSE on your file (WQS points)", f"{report['rmse']:.2f}", border=True)
+                st.caption("No page opens until you press the button below. On those pages every prediction "
+                           "is labelled estimated by a model trained on the frozen file, with its interval.")
+                if st.button("Open the pages for this year", key="ny_use_indic"):
+                    new, _ = build_uploaded_data(upload2, load_data())
+                    st.session_state["year_data"] = new
+                    st.session_state["ward_uploaded"] = int(new.wards.index[0])
+                    st.session_state["map_variable"] = list(MAP_VARIABLES)[0]
+                    st.rerun()
+
+    st.subheader("Crosswalk: a 2022 ward to the 198 old wards")
+    st.caption("The 2022 delimitation has 243 wards; the map layer here has 198. Upload the 2022 boundary "
+               "file (GeoJSON) to build the crosswalk from the overlap of the polygons, area-weighted. A new "
+               "ward that overlaps two or more old wards is flagged; a new ward that overlaps none of them "
+               "gets no match and is never guessed. The 243-ward layer is not part of this repository.")
+    layer_file = st.file_uploader("2022 boundary file (GeoJSON)", type=["geojson", "json"], key="ny_layer")
+    if layer_file is not None:
+        try:
+            crosswalk = crosswalk_from_layer(layer_file.getvalue())
+        except ValueError as err:
+            st.error(str(err))
+        else:
+            split = int(crosswalk["Status"].str.startswith("split").sum())
+            none = int((crosswalk["Status"] == "no match").sum())
+            c1, c2, c3 = st.columns(3)
+            c1.metric("New wards in the file", len(crosswalk), border=True)
+            c2.metric("Split between two or more old wards", split, border=True)
+            c3.metric("No match", none, border=True)
+            st.dataframe(crosswalk, hide_index=True, key="ny_crosswalk",
+                         column_config={"Share of the new ward (%)":
+                                        st.column_config.NumberColumn(format="%.1f"),
+                                        "Share of the second (%)":
+                                        st.column_config.NumberColumn(format="%.1f")})
+            if none:
+                st.warning("No match for new wards "
+                           + ", ".join(str(v) for v in crosswalk.loc[crosswalk["Status"] == "no match",
+                                                                     "New ward"])
+                           + ": their boundary does not overlap any of the 198 wards.")
+            st.download_button("Download the crosswalk as CSV", crosswalk.to_csv(index=False),
+                               file_name="ward_crosswalk_2022.csv", mime="text/csv", key="ny_crosswalk_csv")
+
+
 def page_map(data: Data, ward: int) -> None:
     st.header(MAP_TITLE)
     try:
-        geo = load_geometry(data.wards)
+        geo = load_geometry(data.wards, allow_fewer=data.path != "shipped")
     except ArtefactError as err:
         st.error(f"The map cannot be drawn: {err}")
         return
     c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-    variable = c1.selectbox("Colour wards by", list(MAP_VARIABLES), key="map_variable")
+    present = set(data.wards.columns)
+    variables = [k for k, v in MAP_VARIABLES.items()
+                 if v[0] in present and (has_model(data) or v[0] in ("wqs_2013", *FRONT_KEYS))]
+    variable = c1.selectbox("Colour wards by", variables, key="map_variable",
+                            format_func=lambda v: map_label(data, v))
     show_zones = c2.toggle("Zone boundaries", value=True, key="map_zones")
     left, right = st.columns([0.7, 0.3], gap="large")
     with left:
@@ -1036,17 +1732,26 @@ def page_map(data: Data, ward: int) -> None:
     with right:
         st.subheader(ward_title(data, ward))
         st.caption(f"{row['zone']} zone · {row['constituency']} constituency")
-        st.metric(OFFICIAL_LABEL, f"{row['wqs_2013']:.2f}", border=True,
-                  help="Janaagraha Ward Quality Score Databook 2013, scale 0-10.")
+        st.metric(official_label(data), f"{row['wqs_2013']:.2f}", border=True,
+                  help=("Janaagraha Ward Quality Score Databook 2013, scale 0-10." if data.path == "shipped"
+                        else "The plain average of the five front scores in your file, by the official rule, "
+                             "not measured."))
         if column != "wqs_2013":
-            st.metric(variable, f"{row[column]:+.2f}" if kind == "residual" else f"{row[column]:.2f}",
-                      border=True)
-        st.caption(f"{RANK_LABEL}: {rank_text(data, ward)} (tie-aware; Databook rank "
-                   f"{databook_rank_text(data, ward)}). {OOF_LABEL}: {row['pred_oof']:.2f} "
-                   f"({INTERVAL_LABEL} {interval_text(row)}).")
-        if row["outer_zone"] == 0:
+            st.metric(map_label(data, variable),
+                      f"{row[column]:+.2f}" if kind == "residual" else f"{row[column]:.2f}", border=True)
+        if has_model(data):
+            st.caption(f"{rank_label(data)}: {rank_text(data, ward)} (tie-aware; Databook rank "
+                       f"{databook_rank_text(data, ward)}). {OOF_LABEL}: {row['pred_oof']:.2f} "
+                       f"({INTERVAL_LABEL} {interval_text(row)}).")
+        else:
+            st.caption(f"Rank {rank_text(data, ward)}: the tie-aware rank of the computed total among "
+                       f"the {len(data.wards)} wards in your file. No model is used for this year.")
+        if row["outer_zone"] == 0 and has_model(data):
             st.caption(core_caveat(data))
-    if kind == "residual":
+    if not has_model(data):
+        st.info("These totals are computed by the official rule from the five front scores in your file, "
+                "not measured, and no model is used. The prediction and residual colours need the model.")
+    elif kind == "residual":
         st.info("Residual = official score minus the out-of-fold prediction. Positive (blue): the official "
                 "score is higher than the census and municipal data predict; negative (red): lower. It "
                 "collects everything the model does not capture, including survey noise. It is not a rating "
@@ -1062,28 +1767,37 @@ def page_map(data: Data, ward: int) -> None:
     st.subheader("Zones at a glance")
     zt = data.wards.groupby("zone").agg(
         wards=("ward_name", "size"), core_or_outer=("outer_zone", "first"),
-        median_official=("wqs_2013", "median"), median_prediction=("pred_oof", "median")).reset_index()
+        median_official=("wqs_2013", "median")).reset_index()
+    total_label = f"Median total for {data.year} (official rule)" if data.path != "shipped" \
+        else "Median official WQS 2013"
+    config = {total_label: st.column_config.NumberColumn(format="%.2f")}
+    names = {"zone": "Zone", "wards": "Wards", "core_or_outer": "Core or outer",
+             "median_official": total_label}
+    if has_model(data):
+        zt["median_prediction"] = data.wards.groupby("zone")["pred_oof"].median().to_numpy()
+        names["median_prediction"] = "Median out-of-fold prediction"
+        config["Median out-of-fold prediction"] = st.column_config.NumberColumn(format="%.2f")
     zt["core_or_outer"] = zt["core_or_outer"].map({0: "core", 1: "outer"})
-    st.dataframe(zt.rename(columns={"zone": "Zone", "wards": "Wards", "core_or_outer": "Core or outer",
-                                    "median_official": "Median official WQS 2013",
-                                    "median_prediction": "Median out-of-fold prediction"}),
-                 hide_index=True, key="zone_table",
-                 column_config={"Median official WQS 2013": st.column_config.NumberColumn(format="%.2f"),
-                                "Median out-of-fold prediction": st.column_config.NumberColumn(format="%.2f")})
+    st.dataframe(zt.rename(columns=names), hide_index=True, key="zone_table", column_config=config)
 
 
 def page_maps(data: Data, ward: int) -> None:
     """One map per front of the official 2013 score, one above the other, each on its own colour scale."""
     st.header("Maps")
     try:
-        geo = load_geometry(data.wards)
+        geo = load_geometry(data.wards, allow_fewer=data.path != "shipped")
     except ArtefactError as err:
         st.error(f"The maps cannot be drawn: {err}")
+        return
+    fronts = [label for label in FRONT_LABELS if FRONT_COLUMNS[label] in data.wards.columns]
+    if not fronts:
+        st.info("This file has no front scores, so there is no front to map. Upload a file with the five "
+                "fronts (path 1) or with them as extra columns.")
         return
     st.caption("One map per front of the official 2013 score, coloured from 0 to 10 on that front's own "
                "scale. Hover over a ward for its values in that front. Orange outline: the ward selected in "
                "the sidebar. Dark lines: the eight BBMP zones. " + MAP_ATTRIBUTION)
-    for front in FRONT_LABELS:
+    for front in fronts:
         st.subheader(f"{front}, 2013")
         st.caption(FRONT_NOTES[front])
         st.plotly_chart(front_map_figure(data, geo, front, ward), key=f"front_map_{FRONT_COLUMNS[front]}",
@@ -1100,34 +1814,58 @@ def page_profile(data: Data, ward: int) -> None:
     st.caption(f"{row['zone']} zone ({'outer' if row['outer_zone'] == 1 else 'core'}) · "
                f"{row['constituency']} assembly constituency")
     c1, c2, c3 = st.columns(3)
-    c1.metric(OFFICIAL_LABEL, f"{row['wqs_2013']:.2f}", border=True,
-              help="Janaagraha Ward Quality Score Databook 2013 (survey 2012-13), scale 0-10, higher is better.")
+    c1.metric(official_label(data), f"{row['wqs_2013']:.2f}", border=True,
+              help=("Janaagraha Ward Quality Score Databook 2013 (survey 2012-13), scale 0-10, higher is better."
+                    if data.path == "shipped" else "The plain average of the five front scores in your file, "
+                                                   "by the official rule: computed, not measured."))
     ties = tie_count(data, ward)
-    c2.metric(RANK_LABEL, rank_text(data, ward), border=True, help=RANK_HELP)
-    c3.metric(OOF_LABEL, f"{row['pred_oof']:.2f}", border=True,
-              help="Mean prediction of the final model specification fitted without this ward "
-                   "(repeated 5-fold cross-validation).")
-    c2.caption((f"Shared with {ties} other ward{'s' if ties != 1 else ''} with the same score. " if ties
-                else "No other ward has the same score. ")
-               + f"Databook rank: {databook_rank_text(data, ward)}.")
-    c3.caption(f"{INTERVAL_LABEL} {interval_text(row)} (nested CV+, bounds averaged over the "
-               f"{n_repeats(data)} repeats). Official minus prediction: {row['residual']:+.2f}. "
-               + coverage_caveat(data))
-    if row["outer_zone"] == 0:
+    c2.metric(rank_label(data), rank_text(data, ward), border=True,
+              help=(RANK_HELP if data.path == "shipped" else
+                    "Tie-aware rank of the computed total among the wards in your file."))
+    if has_model(data):
+        c3.metric(OOF_LABEL, f"{row['pred_oof']:.2f}", border=True,
+                  help=("Mean prediction of the final model specification fitted without this ward "
+                        "(repeated 5-fold cross-validation)." if data.path == "shipped" else
+                        "Prediction of the pipeline retrained on your file (5-fold out of fold)."))
+    else:
+        c3.metric("Wards in this file", f"{len(data.wards)}", border=True,
+                  help="The five bands hold about a fifth of these wards each.")
+    if data.path == "shipped":
+        c2.caption((f"Shared with {ties} other ward{'s' if ties != 1 else ''} with the same score. " if ties
+                    else "No other ward has the same score. ")
+                   + f"Databook rank: {databook_rank_text(data, ward)}.")
+        c3.caption(f"{INTERVAL_LABEL} {interval_text(row)} (nested CV+, bounds averaged over the "
+                   f"{n_repeats(data)} repeats). Official minus prediction: {row['residual']:+.2f}. "
+                   + coverage_caveat(data))
+    else:
+        c2.caption(f"Tie-aware rank among the {len(data.wards)} wards in your file.")
+        if has_model(data):
+            c3.caption(f"{INTERVAL_LABEL} {interval_text(row)} (CV+ fitted on your file). Measured minus "
+                       f"prediction: {row['residual']:+.2f}.")
+        st.info(f"This year: {data.label}. The five fronts are shown as uploaded; the total follows the "
+                "official rule.")
+    if row["outer_zone"] == 0 and has_model(data):
         st.caption(core_caveat(data))
 
-    st.subheader("Official component scores, 2013")
+    have_fronts = all(c in data.wards.columns for c in COMPONENT_LABELS)
+    st.subheader("Official component scores, 2013" if data.path == "shipped"
+                 else f"Front scores, {data.year}")
     zone = row["zone"]
-    comp = pd.DataFrame({
-        "Component": list(COMPONENT_LABELS.values()),
-        "Ward": [row[c] for c in COMPONENT_LABELS],
-        f"{zone} zone median": [data.wards.loc[data.wards["zone"] == zone, c].median() for c in COMPONENT_LABELS],
-        "City median": [data.wards[c].median() for c in COMPONENT_LABELS],
-    })
-    st.dataframe(comp, hide_index=True, key="component_table",
-                 column_config={c: st.column_config.NumberColumn(format="%.2f") for c in comp.columns[1:]})
-    st.caption("Source: Janaagraha Ward Quality Score Databook 2013. The model never uses the components.")
-
+    if have_fronts:
+        comp = pd.DataFrame({
+            "Component": list(COMPONENT_LABELS.values()),
+            "Ward": [row[c] for c in COMPONENT_LABELS],
+            f"{zone} zone median": [data.wards.loc[data.wards["zone"] == zone, c].median()
+                                    for c in COMPONENT_LABELS],
+            "City median": [data.wards[c].median() for c in COMPONENT_LABELS],
+        })
+        st.dataframe(comp, hide_index=True, key="component_table",
+                     column_config={c: st.column_config.NumberColumn(format="%.2f") for c in comp.columns[1:]})
+        st.caption("Source: Janaagraha Ward Quality Score Databook 2013. The model never uses the "
+                   "components." if data.path == "shipped" else
+                   "Front scores as uploaded, in 0-10. The total on the card above is their plain average.")
+    if data.X.empty:
+        return
     st.subheader("Key indicators (raw units)")
     st.dataframe(indicator_table(data, ward, list(KEY_INDICATORS)), hide_index=True, key="key_indicators",
                  column_order=["Indicator", "Unit", "Ward", f"{zone} zone median", "City median",
@@ -1169,7 +1907,31 @@ def open_simulator(domain: str, features: list[str]) -> None:
 
 def page_diagnostics(data: Data, ward: int) -> None:
     st.header(f"Diagnostics: {ward_title(data, ward)}")
+    if data.path == "computed":
+        st.info("This file has the five front scores only, so there is no model and no model diagnostics. "
+                "The area of lack of this year is the front that sits furthest below the city median; the "
+                "model pages need a file of the 105 inputs (path 2 on New year, same city).")
+        fronts = [c for c in COMPONENT_LABELS if c in data.wards.columns]
+        gaps = pd.DataFrame({
+            "Front": [COMPONENT_LABELS[c] for c in fronts],
+            "Ward": [data.wards.at[ward, c] for c in fronts],
+            "City median": [data.wards[c].median() for c in fronts],
+            "Gap to the city median": [data.wards.at[ward, c] - data.wards[c].median() for c in fronts],
+        }).sort_values("Gap to the city median")
+        st.dataframe(gaps, hide_index=True, key="front_gaps",
+                     column_config={c: st.column_config.NumberColumn(format="%+.2f")
+                                    for c in ("Ward", "City median", "Gap to the city median")})
+        worst = gaps.iloc[0]
+        st.markdown(f"**Area of lack: {worst['Front']}**, {worst['Gap to the city median']:+.2f} points from "
+                    f"the city median of {worst['City median']:.2f}. The five fronts are averaged equally, "
+                    "so the lowest front is the one that pulls the total down most. This is a description of "
+                    "the uploaded scores, not a model result.")
+        return
     st.info(DIAGNOSTIC_CAVEAT)
+    if data.path == "estimated":
+        st.warning("These contributions come from the pipeline retrained on your file: they are that model's "
+                   "own linear contributions, with no cross-validation, so they describe the fit and not a "
+                   "held-out result.")
     if data.wards.at[ward, "outer_zone"] == 0:
         st.caption(core_caveat(data))
     rows = data.diagnostics[data.diagnostics["ward_no"] == ward].copy()
@@ -1283,9 +2045,14 @@ def whatif_note(f: str, reason: str, part: float, expected: int, direction: int,
 
 def page_whatif(data: Data, ward: int) -> None:
     st.header(f"What-if: {ward_title(data, ward)}")
+    if data.path == "computed":
+        st.info("This file has the five front scores only, so there is no model and nothing to change. The "
+                "what-if needs a file of the 105 model inputs with a measured total (path 2 on New year, "
+                "same city).")
+        return
     st.warning(ASSOCIATION_NOTE)
     try:
-        final = load_final_model()
+        final = model_for(data)
     except M.FinalModelError as err:
         st.error(f"The what-if page needs the final model: {err}")
         return
@@ -1382,6 +2149,16 @@ def page_whatif(data: Data, ward: int) -> None:
 def page_simulate(data: Data, ward: int) -> None:
     """The ward's band on the official and on the model's scores, and how a change moves the model band."""
     st.header(f"Simulate rank: {ward_title(data, ward)}")
+    if not has_model(data):
+        st.info("This file has the five front scores only. The bands below come from the totals computed by "
+                "the official rule, and no model is used, so there is nothing to simulate. Path 2 on New "
+                "year, same city opens the simulation.")
+        c1, c2 = st.columns(2)
+        c1.metric(f"Band on the total, {data.year}", str(data.bands_official[ward]), border=True,
+                  help=BAND_HELP)
+        c2.metric(rank_label(data), rank_text(data, ward), border=True,
+                  help="Tie-aware rank of the computed total among the wards in your file.")
+        return
     try:
         st.caption(band_evidence(scoring_check()))
     except (ArtefactError, FileNotFoundError, ValueError):
@@ -1393,7 +2170,7 @@ def page_simulate(data: Data, ward: int) -> None:
     st.subheader("Where the ward sits")
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Band on the official 2013 score", band_off, border=True, help=BAND_HELP)
-    c2.metric(RANK_LABEL, rank_text(data, ward), border=True, help=RANK_HELP)
+    c2.metric(rank_label(data), rank_text(data, ward), border=True, help=RANK_HELP)
     c3.metric("Out-of-fold prediction", f"{row['pred_oof']:.2f}", border=True,
               help=f"Mean prediction of models that never saw this ward. 80% interval {interval_text(row)}.")
     c4.metric("Band on the model's prediction", band_mod, border=True, help=BAND_HELP)
@@ -1411,9 +2188,14 @@ def page_simulate(data: Data, ward: int) -> None:
         st.info(f"Opened from the Diagnostics page: the material deficit of this ward is **{origin}**. The "
                 "inputs of that domain are selected below; move them to see what the model does with the band.")
     st.subheader("What a change does to the band")
+    if data.path == "computed":
+        st.info("This file has the five front scores only, so there is no model and no simulation. The bands "
+                "above are computed from your totals by the official rule. The simulation needs a file of "
+                "the 105 model inputs with a measured total (path 2 on New year, same city).")
+        return
     st.warning(ASSOCIATION_NOTE)
     try:
-        final = load_final_model()
+        final = model_for(data)
     except M.FinalModelError as err:
         st.error(f"The simulator needs the final model: {err}")
         return
@@ -1547,42 +2329,51 @@ def page_compare(data: Data, ward: int) -> None:
     if not chosen:
         st.caption("Choose at least one ward.")
         return
-    st.plotly_chart(components_figure(data, chosen), key="compare_chart", config={"displaylogo": False})
+    if not all(c in data.wards.columns for c in COMPONENT_LABELS):
+        st.caption("This file has no front scores, so there is no component chart.")
+    else:
+        st.plotly_chart(components_figure(data, chosen), key="compare_chart", config={"displaylogo": False})
     t = data.wards
-    others_model = t["pred_oof"]
-    model_rank_cell = {}
-    for w in chosen:
-        rest = others_model.drop(w)
-        rank_lo, rank_hi = model_rank_range(t.at[w, "pi80_lo"], t.at[w, "pi80_hi"], rest)
-        model_rank_cell[w] = (f"{model_rank(t.at[w, 'pred_oof'], rest)} of {len(t)}, "
-                              f"{data.bands_model[w]} (fits {rank_lo} to {rank_hi})")
     head = {
-        OFFICIAL_LABEL: [f"{t.at[w, 'wqs_2013']:.2f}" for w in chosen],
-        "Band on the official 2013 score": [str(data.bands_official[w]) for w in chosen],
-        f"{RANK_LABEL} (tie-aware)": [f"{rank_text(data, w)} ({data.bands_official[w]})" for w in chosen],
-        "Databook rank 2013": [f"{databook_rank_text(data, w)} ({data.bands_official[w]})" for w in chosen],
+        official_label(data): [f"{t.at[w, 'wqs_2013']:.2f}" for w in chosen],
+        ("Band on the official 2013 score" if data.path == "shipped"
+         else f"Band on the total, {data.year}"): [str(data.bands_official[w]) for w in chosen],
+        f"{rank_label(data)} (tie-aware)": [f"{rank_text(data, w)} ({data.bands_official[w]})" for w in chosen],
         "Zone": [t.at[w, "zone"] for w in chosen],
-        OOF_LABEL: [f"{t.at[w, 'pred_oof']:.2f}" for w in chosen],
-        f"{INTERVAL_LABEL} of the prediction": [interval_text(t.loc[w]) for w in chosen],
-        "Band on the model's prediction": [str(data.bands_model[w]) for w in chosen],
-        "Model rank of the prediction (range from its 80% interval)": [model_rank_cell[w] for w in chosen],
-        "Main material deficit (diagnostics)": [
-            "none identified" if data.deficits.at[w, "main_deficit_domain"] == NO_DEFICIT
-            else str(data.deficits.at[w, "main_deficit_domain"]) for w in chosen],
     }
+    if data.path == "shipped":
+        head["Databook rank 2013"] = [f"{databook_rank_text(data, w)} ({data.bands_official[w]})"
+                                      for w in chosen]
+    if has_model(data):
+        others_model = t["pred_oof"]
+        model_rank_cell = {}
+        for w in chosen:
+            rest = others_model.drop(w)
+            rank_lo, rank_hi = model_rank_range(t.at[w, "pi80_lo"], t.at[w, "pi80_hi"], rest)
+            model_rank_cell[w] = (f"{model_rank(t.at[w, 'pred_oof'], rest)} of {len(t)}, "
+                                  f"{data.bands_model[w]} (fits {rank_lo} to {rank_hi})")
+        head[OOF_LABEL] = [f"{t.at[w, 'pred_oof']:.2f}" for w in chosen]
+        head[f"{INTERVAL_LABEL} of the prediction"] = [interval_text(t.loc[w]) for w in chosen]
+        head["Band on the model's prediction"] = [str(data.bands_model[w]) for w in chosen]
+        head["Model rank of the prediction (range from its 80% interval)"] = [model_rank_cell[w]
+                                                                            for w in chosen]
+        head["Main material deficit (diagnostics)"] = [
+            "none identified" if data.deficits.at[w, "main_deficit_domain"] == NO_DEFICIT
+            else str(data.deficits.at[w, "main_deficit_domain"]) for w in chosen]
     names = [f"{w} · {t.at[w, 'ward_name']}" for w in chosen]
     rows = [{"Measure": k, "Unit": "", **dict(zip(names, v)), "City median": ""} for k, v in head.items()]
-    domains = ["Key indicators"] + list(dict.fromkeys(data.dictionary["domain"]))
-    domain = st.selectbox("Inputs to compare", domains, key="compare_domain")
-    feats = list(KEY_INDICATORS) if domain == "Key indicators" else \
-        list(data.dictionary.index[data.dictionary["domain"] == domain])
-    for f in feats:
-        rows.append({"Measure": display_label(f, data.dictionary), "Unit": display_unit(f, data.dictionary),
-                     **{n: fmt_display(f, to_display(f, data.X.at[w, f]), data.dictionary)
-                        for n, w in zip(names, chosen)},
-                     "City median": fmt_display(f, data.display_medians[f], data.dictionary)})
+    if data.X.shape[1]:
+        domains = ["Key indicators"] + list(dict.fromkeys(data.dictionary["domain"]))
+        domain = st.selectbox("Inputs to compare", domains, key="compare_domain")
+        feats = list(KEY_INDICATORS) if domain == "Key indicators" else \
+            list(data.dictionary.index[data.dictionary["domain"] == domain])
+        for f in feats:
+            rows.append({"Measure": display_label(f, data.dictionary), "Unit": display_unit(f, data.dictionary),
+                         **{n: fmt_display(f, to_display(f, data.X.at[w, f]), data.dictionary)
+                            for n, w in zip(names, chosen)},
+                         "City median": fmt_display(f, data.display_medians[f], data.dictionary)})
     st.dataframe(pd.DataFrame(rows), hide_index=True, key="compare_table")
-    if any(int(t.at[w, "outer_zone"]) == 0 for w in chosen):
+    if has_model(data) and any(int(t.at[w, "outer_zone"]) == 0 for w in chosen):
         st.caption(core_caveat(data))
     st.caption("Inputs in raw units (Census 2011 shares in % of households; BBMP inventories per resident of "
                "2011). Differences between wards are descriptive. A band is one of five groups of 20% of the "
@@ -1591,7 +2382,8 @@ def page_compare(data: Data, ward: int) -> None:
 
 
 def page_rankings(data: Data, ward: int) -> None:
-    st.header("Rankings: official WQS 2013")
+    st.header("Rankings: official WQS 2013" if data.path == "shipped"
+              else f"Rankings: total for {data.year}, computed by the official rule")
     zones = ["All zones", *sorted(data.wards["zone"].unique())]
     zone = st.selectbox("Zone", zones, key="rank_zone")
     t = data.wards.reset_index()
@@ -1600,26 +2392,43 @@ def page_rankings(data: Data, ward: int) -> None:
     t = t.sort_values(["rank_2013", "ward_no"])
     ties = data.wards.groupby("wqs_2013")["ward_name"].transform("size") - 1
     t["tied"] = t["ward_no"].map(ties)
-    st.caption("Ranked by the official Janaagraha WQS 2013 only. 'Rank 2013' is tie-aware: wards with the same "
-               "published two-decimal score share the best rank; the Databook's own rank breaks those ties. The "
-               "out-of-fold predictions are shown with their 80% intervals for context and are not ranked: the "
-               "intervals are wider than the gaps between most neighbouring ranks.")
+    if data.path == "shipped":
+        st.caption("Ranked by the official Janaagraha WQS 2013 only. 'Rank 2013' is tie-aware: wards with the "
+                   "same published two-decimal score share the best rank; the Databook's own rank breaks those "
+                   "ties. The out-of-fold predictions are shown with their 80% intervals for context and are "
+                   "not ranked: the intervals are wider than the gaps between most neighbouring ranks.")
+    else:
+        st.caption(f"Ranked by the total for {data.year} only, computed by the official rule from the five "
+                   "front scores in your file, not measured. The rank is tie-aware: wards with the same total "
+                   "share the best rank, so a band edge is never split. A rank is shown with its band "
+                   "wherever a band is stated.")
     if (t["outer_zone"] == 0).any():
         wg = data.metrics["within_group"]["core"]
         st.caption(f"Among the {wg['n']} core wards the predictions do not separate better from worse wards "
                    f"(R² {wg['r2_around_group_mean']:.2f} around the core mean, Spearman {wg['spearman']:.2f}); "
                    "do not compare core wards by their predictions.")
-    table = t[["rank_2013", "rank_2013_databook", "tied", "ward_no", "ward_name", "zone", "wqs_2013",
-               *COMPONENT_LABELS, "pred_oof", "pi80_lo", "pi80_hi"]].rename(columns={
-                   "rank_2013": "Rank 2013", "rank_2013_databook": "Databook rank 2013", "tied": "Tied with",
-                   "ward_no": "Ward", "ward_name": "Name",
-                   "zone": "Zone", "wqs_2013": OFFICIAL_LABEL, **COMPONENT_LABELS,
-                   "pred_oof": OOF_LABEL, "pi80_lo": "80% interval, low", "pi80_hi": "80% interval, high"})
+    components = [c for c in COMPONENT_LABELS if c in t.columns]
+    columns = ["rank_2013", "ward_no", "ward_name", "zone", "wqs_2013", *components]
+    if data.path == "shipped":
+        columns.insert(1, "rank_2013_databook")
+    if has_model(data):
+        columns += ["pred_oof", "pi80_lo", "pi80_hi"]
+    elif "tied" in t.columns:
+        columns.append("tied")
+    table = t[columns].rename(columns={
+        "rank_2013": "Rank 2013" if data.path == "shipped" else f"Rank, {data.year}",
+        "rank_2013_databook": "Databook rank 2013", "tied": "Tied with",
+        "ward_no": "Ward", "ward_name": "Name",
+        "zone": "Zone", "wqs_2013": official_label(data), **COMPONENT_LABELS,
+        "pred_oof": OOF_LABEL, "pi80_lo": "80% interval, low", "pi80_hi": "80% interval, high"})
     fmt2 = st.column_config.NumberColumn(format="%.2f")
+    numeric = [official_label(data)] + [COMPONENT_LABELS[c] for c in components]
+    if has_model(data):
+        numeric += [OOF_LABEL, "80% interval, low", "80% interval, high"]
     st.dataframe(table, hide_index=True, key="ranking_table",
-                 column_config={c: fmt2 for c in [OFFICIAL_LABEL, *COMPONENT_LABELS.values(), OOF_LABEL,
-                                                  "80% interval, low", "80% interval, high"]})
-    st.plotly_chart(ranking_figure(t), key="ranking_chart", config={"displaylogo": False})
+                 column_config={c: fmt2 for c in numeric})
+    if has_model(data):
+        st.plotly_chart(ranking_figure(t), key="ranking_chart", config={"displaylogo": False})
 
 
 def _ols(X: np.ndarray, y: np.ndarray) -> dict:
@@ -1752,6 +2561,11 @@ def page_scoring_rule(data: Data, ward: int) -> None:
 
 
 def page_about(data: Data, ward: int) -> None:
+    if data.path != "shipped":
+        st.header("About this dashboard")
+        st.info("This page describes the frozen 2013 file and the model shipped with the repository. An "
+                "uploaded year is shown on the other pages: its numbers are " + data.label + ".")
+        return
     m = data.metrics
     rc, lz, iv, bl = m["random_cv"], m["lozo"], m["intervals"], m["baselines"]
     st.header("About this dashboard")
@@ -1853,7 +2667,8 @@ def page_about(data: Data, ward: int) -> None:
 
 
 PAGE_FUNCTIONS: dict[str, Callable[[Data, int], None]] = {
-    "Maps": page_maps, "Simulate rank": page_simulate, "Map": page_map, "Ward profile": page_profile,
+    "Maps": page_maps, "Simulate rank": page_simulate, "New year, same city": page_new_year,
+    "Map": page_map, "Ward profile": page_profile,
     "Diagnostics": page_diagnostics, "What-if": page_whatif,
     "Compare wards": page_compare, "Rankings": page_rankings, "Scoring rule": page_scoring_rule,
     "About": page_about,
@@ -1866,20 +2681,36 @@ PAGE_FUNCTIONS: dict[str, Callable[[Data, int], None]] = {
 def main() -> None:
     st.set_page_config(page_title=APP_TITLE, page_icon=":material/location_city:", layout="wide")
     try:
-        data = load_data()
+        shipped = load_data()
     except (ArtefactError, FileNotFoundError, ValueError) as err:
         st.title(APP_TITLE)
         st.error(f"The dashboard cannot start: {err}")
         st.stop()
+    # An uploaded year lives in this session only (st.session_state); nothing is written to disk.
+    data = st.session_state.get("year_data")
+    if data is None:
+        data = shipped
     with st.sidebar:
         st.title(APP_TITLE)
-        ward = st.selectbox("Ward", list(data.wards.index), key="ward",
-                            format_func=lambda w: f"{w} · {data.wards.at[w, 'ward_name']} ({data.wards.at[w, 'zone']})")
+        if data.path != "shipped":
+            st.info(f"Showing an uploaded year. Numbers: {data.label}.")
+            if st.button("Back to the frozen 2013 file", key="ny_back"):
+                for key in ("year_data", "ny_report", "ny_report_rows"):
+                    st.session_state.pop(key, None)
+                st.session_state["ward"] = int(shipped.wards.index[0])
+                st.session_state["map_variable"] = list(MAP_VARIABLES)[0]
+                st.rerun()
+        ward = st.selectbox(
+            "Ward", list(data.wards.index), key="ward" if data.path == "shipped" else "ward_uploaded",
+            format_func=lambda w: f"{w} · {data.wards.at[w, 'ward_name']} ({data.wards.at[w, 'zone']})")
         page = st.radio("Page", PAGES, key="page")
-        rc = data.metrics["random_cv"]
-        st.caption(f"Official score: Janaagraha WQS 2013. Model: {data.metrics['final_model_label'].lower()}, "
-                   f"cross-validated R² {rc['r2_mean']:.2f} (95% CI {rc['r2_ci95'][0]:.2f} to "
-                   f"{rc['r2_ci95'][1]:.2f}). Associations, not causes.")
+        if data.path == "shipped":
+            rc = data.metrics["random_cv"]
+            st.caption(f"Official score: Janaagraha WQS 2013. Model: {data.metrics['final_model_label'].lower()}, "
+                       f"cross-validated R² {rc['r2_mean']:.2f} (95% CI {rc['r2_ci95'][0]:.2f} to "
+                       f"{rc['r2_ci95'][1]:.2f}). Associations, not causes.")
+        else:
+            st.caption(f"Every number on these pages is {data.label}. The limits are on New year, same city.")
     PAGE_FUNCTIONS[page](data, int(ward))
 
 

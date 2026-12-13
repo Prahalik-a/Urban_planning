@@ -22,8 +22,8 @@ from streamlit.testing.v1 import AppTest
 from conftest import ROOT, require_artefact
 
 APP = ROOT / "dashboard" / "app.py"
-PAGES = ("Maps", "Simulate rank", "Map", "Ward profile", "Diagnostics", "What-if", "Compare wards",
-         "Rankings", "Scoring rule", "About")
+PAGES = ("Maps", "Simulate rank", "New year, same city", "Map", "Ward profile", "Diagnostics",
+         "What-if", "Compare wards", "Rankings", "Scoring rule", "About")
 WARDS = (1, 6, 168)
 TIMEOUT = 180
 
@@ -691,6 +691,261 @@ def test_scoring_rule_holds_in_the_shipped_data(app):
     A10 = np.column_stack([np.ones(len(databook)), databook[fronts10].to_numpy(float)])
     coef10 = np.linalg.lstsq(A10, databook["wqs_2010"].to_numpy(float), rcond=None)[0]
     assert np.abs(coef10[1:] - 0.2).max() > 0.01
+
+
+# --------------------------------------------------------------------------------------------------
+# A new year for the same city (uploaded in the session only)
+# --------------------------------------------------------------------------------------------------
+DEFAULT_HEADER = ["ward_no", "ward_name", "year", "water", "environment", "sanitation", "mobility",
+                  "amenities"]
+
+
+def _canonical(app, column):
+    """What a file column means, by the app's own alias tables."""
+    name = app._norm(column)
+    for key in app.FRONT_KEYS:
+        if name in app.FRONT_ALIASES[key]:
+            return key
+    for key, aliases in (("ward_no", app.WARD_ALIASES), ("ward_name", app.NAME_ALIASES),
+                         ("year", app.YEAR_ALIASES), ("total", app.TOTAL_ALIASES)):
+        if name in aliases:
+            return key
+    return None
+
+
+def fronts_csv(wards, header=None, bad=None, value="5.00"):
+    """A front-score file; ``bad`` = (row, column position, raw text) replaces one cell."""
+    cols = header or DEFAULT_HEADER
+    app = app_module()
+    lines = [",".join(cols)]
+    for i, ward in enumerate(wards):
+        cells = {"ward_no": str(ward), "ward_name": f"W{i}", "year": "2019",
+                 "water_2013": f"{4.0 + (i % 20) * 0.1:.2f}", "environment_2013": "5.00",
+                 "sanitation_2013": "6.00", "mobility_2013": "3.00", "amenities_2013": "7.00"}
+        row = [cells.get(_canonical(app, c), value) for c in cols]
+        if bad and i == bad[0]:
+            row[bad[1]] = bad[2]
+        lines.append(",".join(row))
+    return ("\n".join(lines) + "\n").encode()
+
+
+def indicators_csv(app, data, wards):
+    frame = data.X.loc[wards].copy()
+    frame.insert(0, "ward_no", list(wards))
+    frame["total"] = data.wards.loc[wards, "wqs_2013"].to_numpy()
+    return frame.to_csv(index=False).encode()
+
+
+def test_new_year_page_follows_simulate_rank(app):
+    assert app.PAGES[:3] == ("Maps", "Simulate rank", "New year, same city")
+    at = goto(new_app(), 1, "New year, same city")
+    assert not at.error, [e.value for e in at.error]
+    text = page_text(at)
+    assert "computed by the official rule, not measured" in text
+    assert "estimated by a model trained on the frozen file" in text
+    assert "Janaagraha's own indicator rules" in text and "243" in text
+    assert at.get("download_button"), "no template download button"
+
+
+def test_template_has_the_five_named_columns_and_three_rows(app):
+    lines = app.template_csv().strip().splitlines()
+    assert lines[0] == "ward_no,ward_name,year,water,environment,sanitation,mobility,amenities"
+    assert len(lines) == 4
+    frame = pd.read_csv(__import__("io").StringIO(app.template_csv()))
+    assert list(frame.columns) == list(app.TEMPLATE_COLUMNS)
+    assert frame[["water", "environment", "sanitation", "mobility", "amenities"]].notna().all().all()
+
+
+def test_uploaded_totals_follow_the_official_rule(app, data):
+    wards = list(data.wards.index[:60])
+    upload = app.parse_fronts_upload(fronts_csv(wards), data.wards.index)
+    assert upload.ok, upload.problems
+    assert upload.year == "2019" and upload.n_wards == 60
+    table = upload.table
+    expected = table[list(app.FRONT_KEYS)].mean(axis=1).round(2)
+    pd.testing.assert_series_equal(table["total"], expected, check_names=False)
+    new, final = app.build_uploaded_data(upload, data)
+    assert new.path == "computed" and final == {}
+    assert new.label == "computed by the official rule, not measured (2019)"
+    pd.testing.assert_series_equal(new.wards["wqs_2013"], expected, check_names=False)
+    assert new.X.empty
+    # the rank is tie-aware and 1 is the highest total
+    best = new.wards["wqs_2013"].idxmax()
+    assert new.wards.at[best, "rank_2013"] == 1
+    # every ward carries a band and the five bands cover the file once
+    assert new.bands_official.notna().all()
+    assert new.bands_official.value_counts().sum() == 60
+    # the map names the year it shows, not 2013
+    assert app.map_label(new, "Official WQS 2013 (Janaagraha Databook)") == \
+        "Total, 2019 (official rule)"
+    assert app.map_label(new, "Water component, 2013") == "Water, 2019 (as uploaded)"
+    label = app.map_label(data, "Official WQS 2013 (Janaagraha Databook)")
+    assert label == "Official WQS 2013 (Janaagraha Databook)"
+
+
+def test_upload_column_matching_ignores_case_spaces_and_common_names(app, data):
+    header = [" WARD NO ", "Water", "ENVIRONMENT", "Sanitation score", "Mobility", "amenities", "Year"]
+    upload = app.parse_fronts_upload(fronts_csv(list(data.wards.index[:60]), header=header),
+                                     data.wards.index)
+    assert upload.ok, upload.problems
+    assert upload.matched["water_2013"] == "Water"
+    assert upload.matched["environment_2013"] == "ENVIRONMENT"
+    assert upload.matched["sanitation_2013"] == "Sanitation score"
+    assert upload.matched["mobility_2013"] == "Mobility"
+    assert upload.matched["amenities_2013"] == "amenities"
+    table = app.front_match_table(upload)
+    assert list(table.columns) == ["Front", "Column it matched in your file"]
+    assert table["Front"].tolist() == ["Water", "Environment", "Sanitation", "Mobility", "Amenities"]
+    assert table["Column it matched in your file"].tolist() == ["Water", "ENVIRONMENT", "Sanitation score",
+                                                              "Mobility", "amenities"]
+
+
+def test_upload_names_each_problem_in_plain_words(app, data):
+    layer = data.wards.index
+    wards = list(layer[:60])
+    missing = app.parse_fronts_upload(fronts_csv(wards, header=["ward_no", "water", "environment",
+                                                                "sanitation", "mobility"]), layer)
+    assert not missing.ok
+    assert any(m.startswith("I found no column for Amenities") for m in missing.problems)
+
+    outside = app.parse_fronts_upload(fronts_csv(wards, bad=(0, 3, "12.5")), layer)
+    assert any(f"Ward {wards[0]}: Water is 12.5, outside 0 to 10." == m for m in outside.problems)
+
+    not_number = app.parse_fronts_upload(fronts_csv(wards, bad=(1, 4, "about 5")), layer)
+    assert any("'about 5' in environment is not a number" in m for m in not_number.problems)
+
+    repeated = fronts_csv(wards + [wards[0]])
+    duplicate = app.parse_fronts_upload(repeated, layer)
+    assert any(m == f"Ward {wards[0]} appears more than once." for m in duplicate.problems)
+
+    unknown = app.parse_fronts_upload(fronts_csv([999, 1000]), layer)
+    assert any("Ward 999 is not one of the 198 wards in the map layer." in m for m in unknown.problems)
+
+    few = app.parse_fronts_upload(fronts_csv(list(layer[:20])), layer)
+    assert few.ok and any("Only 20 usable wards" in m and "a band is weak" in m for m in few.warnings)
+
+
+def test_upload_bands_never_split_a_tie_at_an_edge(app, data):
+    wards = list(data.wards.index[:60])
+    rows = ["ward_no,water,environment,sanitation,mobility,amenities"]
+    for i, w in enumerate(wards):
+        share = 5.0 if i < 40 else 5.0            # 50 wards tie at 5.00, 10 at 9.00
+        value = "5.00" if i < 50 else "9.00"
+        rows.append(f"{w},{value},{value},{value},{value},{value}")
+    upload = app.parse_fronts_upload(("\n".join(rows) + "\n").encode(), data.wards.index)
+    assert upload.ok, upload.problems
+    new, _ = app.build_uploaded_data(upload, data)
+    bands = new.bands_official
+    assert bands.nunique() == 2, bands.value_counts().to_dict()   # a tie is never split
+    assert (bands == app.BAND_LABELS[0]).sum() == 50
+    assert (bands == app.BAND_LABELS[4]).sum() == 10
+
+
+def test_uploaded_year_pages_say_which_path_made_the_numbers(app, data):
+    wards = list(data.wards.index[:60])
+    upload = app.parse_fronts_upload(fronts_csv(wards), data.wards.index)
+    new, _ = app.build_uploaded_data(upload, data)
+    at = AppTest.from_file(str(APP), default_timeout=TIMEOUT)
+    at.session_state["year_data"] = new
+    at.session_state["ward_uploaded"] = wards[0]
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    for page in ("Maps", "Simulate rank", "Map", "Ward profile", "Diagnostics", "What-if",
+                 "Compare wards", "Rankings", "About"):
+        at.sidebar.radio(key="page").set_value(page).run()
+        assert not at.exception, (page, [e.value for e in at.exception])
+        assert not at.error, (page, [e.value for e in at.error])
+    at.sidebar.radio(key="page").set_value("Ward profile").run()
+    assert "computed by the official rule, not measured" in page_text(at)
+    assert any(m.label == "Total, 2019 (official rule)" for m in at.metric)
+    at.sidebar.radio(key="page").set_value("What-if").run()
+    assert "there is no model and nothing to change" in page_text(at)
+    at.sidebar.radio(key="page").set_value("Diagnostics").run()
+    assert "Area of lack" in page_text(at)
+    at.sidebar.radio(key="page").set_value("Map").run()
+    zones = at.dataframe[-1].value
+    assert "Median total for 2019 (official rule)" in zones.columns
+    assert "Median official WQS 2013" not in zones.columns and not zones.isna().any().any()
+    at.sidebar.radio(key="page").set_value("Rankings").run()
+    tab = at.dataframe[-1].value
+    assert "pred_oof" not in tab.columns and "Total, 2019 (official rule)" in tab.columns
+    assert "Rank, 2019" in tab.columns and "Rank 2013" not in tab.columns
+
+
+def test_estimated_path_retrains_reports_r2_and_refuses_few_wards(app, data):
+    wards = list(data.wards.index[:60])
+    upload = app.parse_indicators_upload(indicators_csv(app, data, wards), data.wards.index,
+                                        list(data.X.columns))
+    assert upload.ok, upload.problems
+    new, final = app.build_uploaded_data(upload, data)
+    assert new.path == "estimated" and final
+    assert "estimated by a model trained on the frozen file" in new.label
+    assert np.isfinite(new.metrics["random_cv"]["r2_mean"])
+    assert new.wards["pi80_lo"].lt(new.wards["pred_oof"]).all()
+    assert new.wards["pi80_hi"].gt(new.wards["pred_oof"]).all()
+    # the what-if works on the retrained model
+    wi = app.apply_whatif(new.X.iloc[0], {"busstops_per_km2": float(data.X["busstops_per_km2"].max())},
+                          new.X, data.dictionary)
+    summary, split = app.whatif_change(final, wi)
+    assert math.isclose(float(split.sum()), summary["change"], abs_tol=1e-9)
+
+    few = app.parse_indicators_upload(indicators_csv(app, data, wards[:10]), data.wards.index,
+                                      list(data.X.columns))
+    assert not few.ok
+    assert any("Only 10 usable wards. The model needs at least 50 wards to be retrained." in m
+               for m in few.problems)
+    missing = app.parse_indicators_upload(indicators_csv(app, data, wards[:60]).replace(
+        b"road_density", b"not_a_feature"), data.wards.index, list(data.X.columns))
+    assert any(m.startswith("I found no column for road_density") for m in missing.problems)
+
+
+def test_crosswalk_flags_split_wards_and_leaves_no_match_empty(app):
+    from shapely.geometry import mapping, shape
+    from shapely.ops import unary_union
+    layer = json.loads((ROOT / "data" / "raw" / "BBMP_oldWards.geojson").read_text(encoding="utf-8"))
+    by_no = {int(f["properties"]["WARD_NO"]): f for f in layer["features"]}
+    two = unary_union([shape(by_no[1]["geometry"]), shape(by_no[2]["geometry"])])
+    far = shape({"type": "Polygon", "coordinates": [[[80.0, 20.0], [80.1, 20.0], [80.1, 20.1],
+                                                      [80.0, 20.1], [80.0, 20.0]]]})
+    one = shape(by_no[5]["geometry"])
+    new_layer = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"WARD_NO": 1, "WARD_NAME": "Merged"},
+         "geometry": mapping(two)},
+        {"type": "Feature", "properties": {"WARD_NO": 2, "WARD_NAME": "Far away"},
+         "geometry": mapping(far)},
+        {"type": "Feature", "properties": {"WARD_NO": 3, "WARD_NAME": "One old ward"},
+         "geometry": mapping(one)}]}
+    table = app.crosswalk_from_layer(json.dumps(new_layer).encode())
+    assert len(table) == 3
+    rows = table.set_index("New ward")
+    assert rows.loc[1, "Status"] == "split between two or more old wards"
+    assert {rows.loc[1, "Old ward"], rows.loc[1, "Second old ward"]} == {1, 2}
+    assert abs(rows.loc[1, "Share of the new ward (%)"] + rows.loc[1, "Share of the second (%)"] - 100) < 1.0
+    assert rows.loc[2, "Status"] == "no match" and pd.isna(rows.loc[2, "Old ward"])
+    assert rows.loc[3, "Status"] == "one old ward" and rows.loc[3, "Old ward"] == 5
+
+
+def test_upload_stays_in_the_session_and_writes_no_file(app, data, tmp_path):
+    before = {p for p in (ROOT / "dashboard").rglob("*") if p.is_file()}
+    before_data = {p for p in (ROOT / "data").rglob("*") if p.is_file()}
+    wards = list(data.wards.index[:60])
+    upload = app.parse_fronts_upload(fronts_csv(wards), data.wards.index)
+    new, _ = app.build_uploaded_data(upload, data)
+    after = {p for p in (ROOT / "dashboard").rglob("*") if p.is_file()}
+    after_data = {p for p in (ROOT / "data").rglob("*") if p.is_file()}
+    assert before == after and before_data == after_data, "processing an upload wrote a file"
+    assert new.path == "computed"
+    # two sessions: the second one cannot see the first one's upload
+    first = AppTest.from_file(str(APP), default_timeout=TIMEOUT)
+    first.session_state["year_data"] = new
+    first.session_state["ward_uploaded"] = wards[0]
+    first.run()
+    assert "year_data" in first.session_state
+    second = AppTest.from_file(str(APP), default_timeout=TIMEOUT)
+    second.run()
+    assert not second.exception, [e.value for e in second.exception]
+    assert "year_data" not in second.session_state
+    assert "computed by the official rule, not measured" not in page_text(second)
 
 
 # --------------------------------------------------------------------------------------------------

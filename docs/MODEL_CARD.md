@@ -150,6 +150,29 @@ cannot separate wards (R² −0.11 around the core mean), so a difference of one
 two core wards is not evidence that one ward is worse than the other. A band or a model-based what-if may be
 used for screening and description; a ranking or funding decision about a ward still needs a field audit.
 
+## The computed path and the estimated path
+
+The dashboard's **New year, same city** page accepts one year of data at a time, and it is explicit about
+which of two paths made each number.
+
+- **Computed (path 1).** The official 2013 score is the plain average of the five front scores (water,
+environment, sanitation, mobility, amenities), as the Scoring rule page checks on this project's data and on
+the Databook's own table. So for a year that arrives with five front scores per ward, the total is not a
+prediction: it is computed by the official rule, rounded to two decimals, and the five 20% bands are built
+from those totals with the same tie rule (never split a tie). No model is used, no target year is needed,
+and every page opened on such a file is labelled computed by the official rule, not measured. The front
+scores themselves must be built with Janaagraha's own indicator rules, which are not published, so the page
+accepts front scores but cannot make them from a raw survey.
+- **Estimated (path 2).** If a year arrives as the 105 model inputs plus a measured total, the shipped
+pipeline is retrained on that file (at least 50 wards, refused below that), the cross-validated R² is
+reported before any page opens, and every page opened on it is labelled estimated by a model trained on the
+frozen file, with the 80% interval shown.
+
+Neither path checks a new year's bands against a real survey: between the 2010 and 2013 rounds the same band
+held for 32% of wards and a ward stayed within one band 75% of the time. Inside the core the model cannot
+separate wards, and a file uploaded on either path keeps the core caveat. None of this is causal, and the
+uploaded data is held in the session only, never written to disk.
+
 ## Ethical considerations
 
 - **Caste and tribe.** Scheduled Caste and Scheduled Tribe population shares are excluded from the
