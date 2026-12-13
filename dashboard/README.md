@@ -34,12 +34,15 @@ error.
 
 | Page | What it shows | What it deliberately does not show |
 |---|---|---|
+| **Maps** (first) | One map per 2013 front, one above the other on a fixed 0-10 scale, on a plain land background with the zone boundaries; the hover gives the ward, its front score, the official score, the prediction and the ward's two least favourable indicators in that front. | Country borders, coastlines or tiles from a map server |
+| **Simulate rank** | The ward's band on the official score, its tie-aware official rank, the out-of-fold prediction with its 80% interval, and the ward's band on the model's prediction (each card says which source it comes from); the what-if inputs; and after a change the new predicted score, the change with its bootstrap range, the new model band, how many bands it moved, the range of ranks that fits the score interval, the per-input split, and a "Can you trust this move?" line. | A promise that a change makes a ward better, a single model rank without its band and range, or causal wording |
 | **Map** | Choropleth of the 198 wards, coloured by the official WQS 2013, one of its five components, the out-of-fold prediction, or the residual (official minus prediction). Optional zone boundaries; the ward chosen in the sidebar is outlined. | "Good" / "Needs work" labels, or tiles from a map server |
 | **Ward profile** | Official score (Databook) with two ranks of it: the tie-aware rank computed from the published two-decimal scores (ties share the best rank) and the Databook's own published rank (which breaks ties); zone and constituency; the out-of-fold prediction with its 80% interval; for core wards, the caveat that the model does not rank wards within the core; the five components against the zone and city medians; and the key inputs **in raw units** against the zone and city medians. All 105 inputs are in an expander. | In-sample predictions or scaled values |
 | **Diagnostics** | The signed contribution of each service domain (and the inputs it counts) to the ward's out-of-fold prediction, plus the grey "not interpreted" and context bars; the material deficits, or "No material deficit identified"; the indicators to examine (first five, with a "show all" switch); caveats. | Causal or prescriptive advice, or context variables reported as a lack |
-| **What-if** | The change in the final model's prediction when actionable inputs change: `predict(modified) - predict(unmodified)`, with its ward-bootstrap range (level and number of refits read from the model file) and an exact per-input split. A reset button puts the sliders back. | A new score, a projected rank, or causal wording |
-| **Compare wards** | Up to four wards side by side: official scores, ranks, predictions with intervals, and inputs in raw units. | Rankings of predictions |
+| **What-if** | The change in the final model's prediction when actionable inputs change: `predict(modified) - predict(unmodified)`, with its ward-bootstrap range (level and number of refits read from the model file) and an exact per-input split. A reset button puts the sliders back. | A new official score, or causal wording |
+| **Compare wards** | Up to four wards side by side: official scores with the official band, ranks each shown with that band, predictions with intervals and the model band, the model rank with the range that fits its interval, and inputs in raw units. | Rankings of predictions, or a rank shown without its band |
 | **Rankings** | Wards ordered by the **official** WQS 2013 with tie-aware ranks, filterable by zone. Out-of-fold predictions and intervals are shown for context. | Ranks of predictions |
+| **Scoring rule** | The official rule (the 2013 score is the average of the five fronts, quoted from the Databook), the check on this project's data (fitted weights, R², residual SD, mean gap), the check on the Databook's own table (largest gap 0.006), the 2010 weights for contrast, and why a band and not a rank. | A new model or different weights: the model is unchanged and never uses the five fronts as inputs |
 | **About** | Accuracy (read from `results/metrics.json`), a comparison of the learners, data sources and licences, limitations, and the citation. | The withdrawn leaky accuracy of the earlier draft |
 
 ## Files it reads
@@ -76,8 +79,10 @@ issue.
 The dashboard also avoids these problems of the earlier versions:
 
 - **No league-table labels.** Wards are not labelled "Good" or "Needs work" from predictions.
-- **Official ranks only.** Rankings use the official score: the tie-aware rank (ties share a rank)
-  and the Databook's own rank are both shown.
+- **Bands, and official ranks.** The ward's position is shown as a band of 20% of the wards (see
+  [Rank bands](#rank-bands-and-the-simulate-rank-page)). Rankings use the official score: the tie-aware
+  rank (ties share a rank) and the Databook's own rank are both shown. A rank of the model's prediction
+  appears only with its band and the range of ranks that fits its 80% interval.
 - **No in-sample predictions** are shown.
 - **No caste or tribe variables** are used.
 - **Non-causal wording** throughout (tested by `test_no_causal_or_league_table_wording`).
@@ -106,6 +111,27 @@ The dashboard also avoids these problems of the earlier versions:
   per 1,000 residents when road density is raised), a warning says so.
 - **No change means exactly 0.** A slider moved and put back within half a step of the ward's value
   counts as unchanged, and a tiny change is never shown as a signed zero.
+
+## Rank bands and the Simulate rank page
+
+- **A band is not a rank.** The dashboard reports where a ward sits as one of five bands of 20% of the 198
+  wards, counted from the lowest score up: worst fifth, lower fifth, middle fifth, upper fifth, best fifth.
+  A tie is never split across a band edge, so a band holds about 40 wards (38 to 41 with these data).
+- **Why not a rank.** The 2013 score is an exact average of the five fronts (see the Scoring rule page),
+  but the order is not stable between the 2010 and 2013 rounds: the median ward moved 38 places, 68% moved
+  more than 20 places, the rank correlation was 0.49, and 20 of the 40 wards in the worst fifth of 2013
+  were also in the worst fifth of 2010. Five bands kept a ward in place 32% of the time and within one band
+  75% of the time. A single rank would overclaim; a band is what the data support.
+- **A model rank always comes with its band and range.** The out-of-fold prediction has a rank only next to
+  its band, and with the range of ranks that fits its 80% interval. The simulator derives the same range
+  from the bootstrap interval on the score.
+- **Inside the model's error.** If the range of the change contains zero, or the band does not change, the
+  page says the move is inside the model's error and is not reliable. It never promises an outcome.
+- **Within the core the model cannot separate wards** (R² −0.11 around the core mean, Spearman 0.04), so a
+  one-band difference between two core wards is not evidence that one is worse.
+- **From the area of lack to the simulator.** The Diagnostics page names the material deficit and offers a
+  button that opens Simulate rank with that domain's inputs already selected, so the flow reads: this is the
+  area of lack, now show what a change in it does to the band.
 
 ## Publishing (Streamlit Community Cloud)
 
@@ -152,3 +178,9 @@ The tests run the app headless with `streamlit.testing.v1.AppTest`.
   - linked inputs follow.
 - **Content rules:** the wording, ranking, raw-unit and no-caste rules all hold.
 - **Map:** all 198 wards land on their own polygon.
+- **Bands:** five bands cover all 198 wards once, no tie is split, a band changes only across an edge, and
+  the noise flag appears when the range of the change contains zero or the band does not move.
+- **Simulate rank:** the page shows both bands and says which comes from the official score; the Diagnostics
+  button opens it with that domain's inputs selected.
+- **Scoring rule:** the fit gives weights 0.2 (within the rounding of the published fronts) and R² above
+  0.999; the page prints those numbers from the files.

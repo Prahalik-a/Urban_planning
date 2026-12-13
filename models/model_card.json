@@ -129,7 +129,7 @@
     "data/reference/wqs2013_databook_categories.csv": "f4124b67b97182533819ce632b91556cfc14959d4d5da863ff0ec6d9e92af3e1"
   },
   "fingerprint": {
-    "scripts/05_train_final_model.py": "578551cba3878aa1744acd8a5b47ac663b44b8c4e040b13a14256bda6176f5a6",
+    "scripts/05_train_final_model.py": "c7967f31124cab3caa4036344f34d0a0f5d45a31a9d763b9e00ccedf015a1922",
     "src/wardq/config.py": "cf7221f7aa01c12a272cfe6589c7e59274d44d5ec4b3c3d22148bf801a9886eb",
     "src/wardq/data.py": "67538f9eda31a91f595bcb3b0c212ea0f05429fce8b12de6122524d32fff565b",
     "src/wardq/features.py": "4c42451cc7655073913d05a453fd43ff549d83f0f5c13272750f6e93e7f003d9",
@@ -257,7 +257,7 @@
   },
   "intended_use": "Research and screening: an out-of-sample estimate of the 2013 Ward Quality Score of the 198 BBMP wards (2009-2022 delimitation) from Census 2011 and municipal indicators, with 80% prediction intervals, to help choose wards for field audits and to describe which indicators are associated with lower scores.",
   "not_intended_for": [
-    "Ranking, funding or other decisions about individual wards without a field audit.",
+    "Ranking or funding decisions about individual wards without a field audit. A band (one of five groups of 20% of the wards, counted from the lowest score up) and a model-based what-if may be used for screening and description, but not as a decision rule: a band is not a rank, and within the core the model cannot separate wards.",
     "Causal or prescriptive statements: coefficients and what-if changes are associations.",
     "Wards of the 2022 (243-ward) or later delimitations, other cities or other years."
   ],

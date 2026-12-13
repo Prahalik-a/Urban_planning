@@ -136,7 +136,10 @@ def model_card(pipe, X, alpha, metrics) -> dict:
             "prediction intervals, to help choose wards for field audits and to describe which indicators "
             "are associated with lower scores."),
         "not_intended_for": [
-            "Ranking, funding or other decisions about individual wards without a field audit.",
+            "Ranking or funding decisions about individual wards without a field audit. A band (one of "
+            "five groups of 20% of the wards, counted from the lowest score up) and a model-based what-if "
+            "may be used for screening and description, but not as a decision rule: a band is not a rank, "
+            "and within the core the model cannot separate wards.",
             "Causal or prescriptive statements: coefficients and what-if changes are associations.",
             "Wards of the 2022 (243-ward) or later delimitations, other cities or other years.",
         ],

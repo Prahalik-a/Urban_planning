@@ -33,7 +33,7 @@ Research and screening: an out-of-sample estimate of the 2013 Ward Quality Score
 
 ## Not intended for
 
-- Ranking, funding or other decisions about individual wards without a field audit.
+- Ranking or funding decisions about individual wards without a field audit. A band (one of five groups of 20% of the wards, counted from the lowest score up) and a model-based what-if may be used for screening and description, but not as a decision rule: a band is not a rank, and within the core the model cannot separate wards.
 - Causal or prescriptive statements: coefficients and what-if changes are associations.
 - Wards of the 2022 (243-ward) or later delimitations, other cities or other years.
 
@@ -129,6 +129,27 @@ involved, so the explanations are deterministic.
   never interpreted: it is neither listed nor counted in a service domain, but reported separately
   as "not interpreted". The what-if page flags these inputs.
 
+## Bands
+
+Where a ward sits in the city is reported as a band, not as a rank. There are five bands of 20% of the 198
+wards, counted from the lowest score up: worst fifth, lower fifth, middle fifth, upper fifth and best fifth.
+A band follows the count of wards with a strictly lower score, so a tie is never split across a band edge and
+a band holds about 40 wards (38 to 41 with these data). The same scores always give the same bands.
+
+**Why a band and not a rank.** The 2013 overall score is an exact equal-weight average of its five front
+scores; the dashboard's Scoring rule page fits the score on the five fronts and shows the check (five weights
+of a fifth each and an exact fit). The order, however, is not stable. Between the official 2010 and 2013
+rounds, from `data/reference/wqs2013_databook_categories.csv`, the median ward moved 38 places, 68% of wards
+moved more than 20 places, the rank correlation was about a half, and only 20 of the 40 wards in the worst
+fifth of 2013 were also in the worst fifth of 2010. With five bands a ward stayed in the same band 32% of the
+time and within one band 75% of the time. A single rank therefore overclaims the precision of the data; a band is what the data
+support.
+
+**What a band is not.** It is not a rank, not a rating and not a decision rule. Within the core the model
+cannot separate wards (R² −0.11 around the core mean), so a difference of one band between
+two core wards is not evidence that one ward is worse than the other. A band or a model-based what-if may be
+used for screening and description; a ranking or funding decision about a ward still needs a field audit.
+
 ## Ethical considerations
 
 - **Caste and tribe.** Scheduled Caste and Scheduled Tribe population shares are excluded from the
@@ -143,8 +164,10 @@ involved, so the explanations are deterministic.
   be changed on the what-if page. Predictions may still mirror socio-economic disadvantage. They must
   not be used to allocate or withhold resources.
 - **Stigma and league tables.** Predictions are uncertain (80% intervals about 1.52 WQS points wide)
-  and are never used to rank wards. The dashboard ranks wards only by the official score and does not
-  label wards "good" or "bad".
+  and are never used to order wards. The dashboard reports where a ward sits as a band (see [Bands](#bands))
+  and shows an exact rank of the model's prediction only next to its band and with the range of ranks that
+  fits its 80% interval; the table order comes from the official score. No ward is labelled "good" or
+  "bad".
 - **Unequal accuracy.** The model mainly separates the outer zones from the core. Within the core
   wards it has no skill (R² −0.11 around the core-ward mean), and 46 of the 52 flagged wards lie in the
   outer zones. Its prediction intervals also miss more often for the wards with the lowest and the

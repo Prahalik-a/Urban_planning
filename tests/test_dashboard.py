@@ -22,7 +22,8 @@ from streamlit.testing.v1 import AppTest
 from conftest import ROOT, require_artefact
 
 APP = ROOT / "dashboard" / "app.py"
-PAGES = ("Maps", "Map", "Ward profile", "Diagnostics", "What-if", "Compare wards", "Rankings", "About")
+PAGES = ("Maps", "Simulate rank", "Map", "Ward profile", "Diagnostics", "What-if", "Compare wards",
+         "Rankings", "Scoring rule", "About")
 WARDS = (1, 6, 168)
 TIMEOUT = 180
 
@@ -138,7 +139,8 @@ def test_app_reads_only_the_declared_artefacts(app):
     assert rel == {"data/processed/ward_features.csv", "results/ward_table.csv", "results/metrics.json",
                    "models/final_model.joblib", "models/model_card.json", "results/ward_diagnostics.csv",
                    "results/ward_deficits.csv", "data/reference/feature_dictionary.csv",
-                   "data/raw/BBMP_oldWards.geojson"}
+                   "data/raw/BBMP_oldWards.geojson", "data/processed/wards.csv",
+                   "data/reference/wqs2013_databook_categories.csv"}
 
 
 def test_missing_artefact_names_the_command(app, monkeypatch, tmp_path):
@@ -506,10 +508,201 @@ def test_whatif_counts_come_from_the_model_file(final_model):
 
 
 # --------------------------------------------------------------------------------------------------
+# Rank bands and the Simulate rank page
+# --------------------------------------------------------------------------------------------------
+def test_pages_start_with_maps_then_simulate_rank(app):
+    assert app.PAGES[:2] == ("Maps", "Simulate rank")
+    assert app.PAGES[-2:] == ("Scoring rule", "About")
+    assert list(app.PAGE_FUNCTIONS) == list(app.PAGES)
+
+
+def test_bands_cover_all_wards_once_without_splitting_ties(app, data):
+    for scores in (data.wards["wqs_2013"], data.wards["pred_oof"]):
+        bands = app.band_positions(scores)
+        assert bands.index.equals(scores.index)
+        counts = bands.value_counts()
+        assert set(counts.index) == set(app.BAND_LABELS)
+        assert counts.sum() == len(scores) == 198
+        # a band holds about a fifth; a large tie group at an edge shifts a count by a ward or two
+        assert counts.min() >= 0.15 * len(scores) and counts.max() <= 0.25 * len(scores), counts.to_dict()
+        # a tie never straddles a band edge: equal scores always share one band
+        for value, group in bands.groupby(scores, sort=False):
+            assert group.nunique() == 1, value
+
+
+def test_ward_band_matches_its_score_position(app, data):
+    for column, bands in (("wqs_2013", data.bands_official), ("pred_oof", data.bands_model)):
+        scores = data.wards[column]
+        for ward in scores.index:
+            others = scores.drop(ward)
+            assert bands[ward] == app.band_for_score(scores[ward], others), ward
+            # the band agrees with the count of wards below: five equal counts from the lowest up
+            below = int((others < scores[ward]).sum())
+            assert app.band_index(bands[ward]) == min(4, int(below // 39.6)), ward
+        # a higher score never sits in a lower band
+        ordered = bands.reindex(scores.sort_values().index)
+        assert list(ordered) == sorted(ordered, key=app.band_index)
+
+
+def test_band_is_stable_under_the_tie_rule(app, data):
+    scores = data.wards["wqs_2013"]
+    bands = data.bands_official
+    shuffled = app.band_positions(scores.sample(frac=1.0, random_state=7))
+    assert shuffled.reindex(scores.index).equals(bands)          # the ward order does not matter
+    # equal scores always share a band, even at a band edge
+    tied = scores.round(2)
+    for value, group in bands.groupby(tied, sort=False):
+        assert group.nunique() == 1, value
+    # moving a ward's score inside its own tie group (rounding noise) does not move it across an edge
+    assert len(scores.groupby(bands)) == len(app.BAND_LABELS)
+
+
+def test_band_changes_only_when_the_score_crosses_a_band_edge(app, data):
+    others = data.wards["pred_oof"].drop(1)
+    grid = np.round(np.arange(0.0, 10.001, 0.005), 3)
+    bands = [app.band_for_score(s, others) for s in grid]
+    changes = [(float(grid[i]), bands[i - 1], bands[i]) for i in range(1, len(grid)) if bands[i] != bands[i - 1]]
+    assert len(changes) == 4, changes                       # four edges between five bands
+    assert [app.band_index(b) for b in bands] == sorted(app.band_index(b) for b in bands)
+    for edge, lower, upper in changes:
+        assert app.band_index(upper) == app.band_index(lower) + 1, (edge, lower, upper)
+        # just inside the band below: same band; just above the edge: the next band
+        assert app.band_for_score(edge - 0.01, others) == lower
+        assert app.band_for_score(edge + 0.01, others) == upper
+    # the band of a piecewise-constant function changes at the edges only
+
+
+
+def test_noise_flag_appears_when_the_range_contains_zero_or_the_band_does_not_change(app):
+    assert app.move_reliability(-0.05, 0.05, 1) == (False, "the range of the change contains zero")
+    assert app.move_reliability(0.20, 0.40, 0) == (False, "the band does not change")
+    reliable, why = app.move_reliability(0.0, 0.0, 0)
+    assert not reliable and "contains zero" in why and "band does not change" in why
+    assert app.move_reliability(0.20, 0.40, 1) == (True, "")
+    # on the page: no change yet, so the flag is shown
+    at = goto(new_app(), 6, "Simulate rank")
+    assert any("Can you trust this move?** No" in str(w.value) for w in at.warning)
+    assert any("band does not change" in str(w.value) for w in at.warning)
+
+
+def test_simulate_rank_page_shows_both_bands_and_says_where_they_come_from(shared_app, data, table):
+    ward = 6
+    at = goto(shared_app, ward, "Simulate rank")
+    row = table.loc[ward]
+    assert [h.value for h in at.header] == [f"Simulate rank: Ward {ward} · {row['ward_name']}"]
+    assert metric(at, "Band on the official 2013 score") == data.bands_official[ward]
+    assert metric(at, "Rank by official score, 2013") == f"{int(row['rank_2013'])} of 198"
+    assert metric(at, "Out-of-fold prediction") == f"{row['pred_oof']:.2f}"
+    assert metric(at, "Band on the model's prediction") == data.bands_model[ward]
+    text = page_text(at)
+    assert "published 2013 score" in text and "**model**" in text
+    assert f"80% interval {row['pi80_lo']:.2f} to {row['pi80_hi']:.2f}" in text
+    assert "not a forecast" in text and "model-based what-if" in text
+    assert "What a change does to the band" in text
+    # a model rank is only ever shown with its band and the range of ranks that fits
+    assert "model rank" in text.lower() and " to " in text
+
+
+def test_simulate_rank_change_moves_the_band_only_across_an_edge(app, data, final_model):
+    """A big change to a low-scoring ward can cross an edge; the page then says how far the band moved."""
+    ward, f = 6, "drain_closed"
+    hi = float(data.X[f].max())
+    wi = app.apply_whatif(data.X.loc[ward], {f: hi}, data.X, data.dictionary)
+    summary, _ = app.whatif_change(final_model, wi)
+    others = data.wards["pred_oof"].drop(ward)
+    new_score = float(data.wards.at[ward, "pred_oof"]) + summary["change"]
+    new_band = app.band_for_score(new_score, others)
+    moved = app.band_index(new_band) - app.band_index(data.bands_model[ward])
+    assert moved in (-2, -1, 0, 1, 2)
+    assert app.move_reliability(summary["lo"], summary["hi"], moved)[0] == (moved != 0
+                                                                             and not summary["lo"] <= 0 <= summary["hi"])
+
+
+def test_compare_table_has_band_columns_and_no_bare_rank(shared_app, data):
+    at = goto(shared_app, 1, "Compare wards")
+    tab = frame_with(at, "Measure")
+    measures = tab["Measure"].tolist()
+    assert "Band on the official 2013 score" in measures
+    assert "Band on the model's prediction" in measures
+    row = tab.set_index("Measure")
+    assert str(row.loc["Band on the official 2013 score"].loc["1 · Kempegowda Ward"]) in app_module().BAND_LABELS
+    rank_cell = str(row.loc["Rank by official score, 2013 (tie-aware)"].loc["1 · Kempegowda Ward"])
+    assert "of 198" in rank_cell and "fifth" in rank_cell          # never a rank without its band
+    model_cell = str(row.loc["Model rank of the prediction (range from its 80% interval)"].loc["1 · Kempegowda Ward"])
+    assert "fits" in model_cell and " to " in model_cell
+    assert "80% interval" in page_text(at)
+
+
+def test_diagnostics_button_opens_the_simulator_with_that_domain(data):
+    at = goto(new_app(), 6, "Diagnostics")
+    domain = str(data.deficits.at[6, "main_deficit_domain"])
+    assert domain != "none"
+    buttons = [b for b in at.button if b.key == "diag_sim_6"]
+    assert len(buttons) == 1 and domain in buttons[0].label
+    buttons[0].click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert [h.value for h in at.header] == [f"Simulate rank: Ward 6 · {data.wards.at[6, 'ward_name']}"]
+    assert at.session_state["page"] == "Simulate rank"
+    expected = [f for f in app_module().whatif_options(data.dictionary)
+                if data.dictionary.at[f, "domain"] == domain]
+    assert list(at.session_state["sim_features"]) == expected
+    assert at.multiselect(key="sim_features").value == expected
+    assert f"material deficit of this ward is **{domain}**" in page_text(at)
+
+
+def test_scoring_rule_page_prints_the_rule_and_the_check(shared_app):
+    at = goto(shared_app, 1, "Scoring rule")
+    assert not at.error, [e.value for e in at.error]
+    assert [h.value for h in at.header] == ["Scoring rule: the 2013 score is the average of the five fronts"]
+    text = page_text(at)
+    assert "plain average of the five front scores" in text
+    assert "taking an average of its performance across all 5" in text     # the Databook's own words
+    assert "Check 1" in text and "Check 2" in text and "not the same across years" in text
+    assert "Why a band, not a rank" in text
+    r = app_module().scoring_check()["rounds"]
+    assert f"stayed in the same band {r['same_band']:.0%} of the time" in text
+    assert f"{r['worst_kept']} of the {r['worst_n']} wards in the worst-fifth band of 2013" in text
+    assert f"median ward moved {r['median_shift']:.0f} places" in text
+    tabs = [d.value for d in at.dataframe if "Fitted weight" in d.value.columns]
+    assert len(tabs) == 1
+    np.testing.assert_allclose(tabs[0]["Fitted weight"].to_numpy(float), 0.2, atol=1e-3)
+    assert float(metric(at, "R² of the fit")) > 0.999
+    assert float(metric(at, "Largest distance from 0.200")) < 0.001
+
+
+def test_scoring_rule_holds_in_the_shipped_data(app):
+    """The overall score is the average of the five fronts: weights 0.2 within the rounding of the
+    published two-decimal front scores (the check gives 0.0003), and R² above 0.999."""
+    from wardq.config import DATABOOK, DATA_PROCESSED
+    fronts = [app.FRONT_COLUMNS[label] for label in app.FRONT_LABELS]
+    wards = pd.read_csv(DATA_PROCESSED / "wards.csv")
+    A = np.column_stack([np.ones(len(wards)), wards[fronts].to_numpy(float)])
+    y = wards["wqs_2013"].to_numpy(float)
+    coef = np.linalg.lstsq(A, y, rcond=None)[0]
+    pred = A @ coef
+    r2 = 1 - ((y - pred) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+    np.testing.assert_allclose(coef[1:], 0.2, atol=1e-3)
+    assert abs(coef[0]) < 1e-3 and r2 > 0.999
+    databook = pd.read_csv(DATABOOK)
+    gap = (databook[fronts].mean(axis=1) - databook["wqs_2013"]).abs()
+    assert len(databook) == 198 and gap.max() <= 0.006 + 1e-9
+    # the 2010 round has other weights, so the rule is not the same across years
+    fronts10 = [c.replace("2013", "2010") for c in fronts]
+    A10 = np.column_stack([np.ones(len(databook)), databook[fronts10].to_numpy(float)])
+    coef10 = np.linalg.lstsq(A10, databook["wqs_2010"].to_numpy(float), rcond=None)[0]
+    assert np.abs(coef10[1:] - 0.2).max() > 0.01
+
+
+# --------------------------------------------------------------------------------------------------
 # Wording and content rules
 # --------------------------------------------------------------------------------------------------
+# The ban list changed on purpose (product decision of 17:42): the dashboard now shows rank information as
+# five bands, and a model rank next to its band and the range of ranks that fits it. So "projected rank" and
+# "predicted rank" are no longer banned words; what stays banned is a claim that a rank is exact, a promise
+# of an outcome ("will improve"), a causal verb, a league-table label, and any claim that a prediction is a
+# forecast or a guarantee. ``test_a_forecast_is_never_claimed`` checks the last one.
 BANNED = re.compile(r"\b(fix|fixes|improve|improves|improvement|priority|weakness|recommend\w*|needs work|"
-                    r"projected rank|predicted rank|confirmed lack|shap)\b", re.IGNORECASE)
+                    r"confirmed lack|shap)\b", re.IGNORECASE)
 
 
 @pytest.mark.parametrize("ward", (6, 168))
@@ -520,6 +713,16 @@ def test_no_causal_or_league_table_wording(shared_app, ward):
         hits = BANNED.findall(text)
         assert not hits, f"page {page}: {hits}"
         assert not re.search(r"\bGood\b", text), f"page {page} shows a 'Good' label"
+
+
+@pytest.mark.parametrize("ward", (6, 168))
+def test_a_forecast_or_a_guarantee_is_never_claimed(shared_app, ward):
+    """Bands are allowed; a promise about the future is not. Every use of "forecast" must be a denial."""
+    for page in PAGES:
+        text = page_text(at := goto(shared_app, ward, page))
+        assert not re.search(r"\bwill improve|\bguarantee\w*|\bis a forecast\b", text, re.IGNORECASE), page
+        for m in re.finditer("forecast", text, re.IGNORECASE):
+            assert "not a" in text[max(0, m.start() - 25):m.start()].lower(), (page, text[m.start() - 40:])
 
 
 def test_no_caste_or_tribe_variables_anywhere(shared_app, app, data):
