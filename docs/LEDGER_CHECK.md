@@ -1,7 +1,8 @@
 # Ledger check: every number on the dashboard pages
 
 Run 4 of 5. This page checks each number the Streamlit pages show against the file it is read
-from. Result on 13 December 2026, with `main` at `6c6c10f` and the shipped result files.
+from. Result on 15 December 2026, with `main` at `6c6c10f` (the commit before this run's commit)
+and the shipped result files.
 
 How the check was done:
 
