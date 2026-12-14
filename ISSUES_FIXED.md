@@ -100,3 +100,34 @@ stated as a limitation in the README and the model card.
 `models/`, `data/processed/` or caches. Every script and every test passed, and every generated
 file (CSV, JSON, figures, the saved model, the processed data, the generated parts of the
 documentation and the templates) was byte-identical to the file shipped here.
+
+## Bands, the new pages, and what was not restored
+
+The dashboard now names a ward's position as one of five bands of equal share, counted from the
+lowest score up: bottom fifth, lower fifth, middle fifth, upper fifth, top fifth. Nothing on any page
+reads "worst fifth", "best fifth", "good", "poor" or "needs work"; the wording guard in
+`tests/test_dashboard.py` fails on those words and on causal verbs. The three pages added with the
+bands are **Overview** (first), **Ward recommendation** (after Rankings) and **Technical view**
+(last), and the What-if page gains two model what-if sections below the single-input view. Each
+number on those pages is listed with its file in `docs/LEDGER_CHECK.md` and in the ledger of the
+Technical view.
+
+None of the withdrawn defects was restored. Each is held by a test:
+
+| Withdrawn defect | Held by |
+|---|---|
+| The 243-ward 2022 boundary layer, joined on a different ward key | `tests/test_map.py::test_dashboard_uses_the_198_ward_layer` (and the layer tests in the same file) |
+| "Good" / "Needs work" labels on wards | `tests/test_dashboard.py::test_no_causal_or_league_table_wording` (the band names are the only position labels) |
+| Causal or prescriptive wording, and the hospital "healthcare" input | `tests/test_dashboard.py::test_no_causal_or_league_table_wording`, `tests/test_diagnostics.py::test_wording_is_associational_not_causal`, `tests/test_features.py::test_excluded_features_absent` |
+| The transposed ward-1 score (3.36 instead of the official value) | `tests/test_data.py::test_ward1_target_is_official_value` |
+
+This run also checked every number on the pages against its file (`docs/LEDGER_CHECK.md`) and found
+no untraced number.
+
+One crash was found and fixed after the first browser pass: the What-if section "Moves that change
+the band" raised a pandas Styler error on a frame with a repeated index value or column name. The
+wrapping helper now resets the index and makes every column name unique before any table is drawn,
+for all four wrapped tables. It is held by
+`tests/test_dashboard.py::test_wrap_table_accepts_a_frame_with_a_repeated_index_and_column` and
+`tests/test_dashboard.py::test_whatif_band_moves_table_renders_for_two_wards` (wards 6 and 168), and
+the numbers in the tables did not change.

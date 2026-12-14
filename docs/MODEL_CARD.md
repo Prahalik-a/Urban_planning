@@ -180,6 +180,30 @@ held for 32% of wards and a ward stayed within one band 75% of the time. Inside 
 separate wards, and a file uploaded on either path keeps the core caveat. None of this is causal, and the
 uploaded data is held in the session only, never written to disk.
 
+## The dashboard pages
+
+The dashboard (`dashboard/app.py`) shows the frozen 2013 file and, if a file is uploaded, one other
+year. Its pages, in order: **Overview** (wards covered, mean total, R² with its interval, the five
+bands and their counts, how stable the bands are between the two rounds, how to read the app, one
+map), **Maps** (one map per front), **Simulate rank**, **New year, same city** (the upload and the
+crosswalk), **Map**, **Ward profile**, **Diagnostics** (the material deficit and the indicators to
+examine), **What-if** (the single-input view, then "Moves that change the band" and "The best the
+model allows"), **Compare wards**, **Rankings** (official score only), **Ward recommendation** (one
+stated rule: bottom band first, then more material deficit fronts, then larger deficits; not a
+funding order), **Scoring rule** (the official averaging rule and its check), **About**, and
+**Technical view** (model, metrics, baselines, leakage checks, test count and the ledger of every
+number with the file it comes from).
+
+Every number is read from a shipped file at run time; `docs/LEDGER_CHECK.md` lists each one with its
+source and the result of the check. The two model what-if sections are labelled as an association of
+the model: the levels are values a real ward already reached, not a costed project, and the best
+setting is an upper bound of the model, not a plan.
+
+**A later boundary file.** The New year, same city page can read a 2022 boundary file and match each
+of its wards to the 198-ward layer by shared area. The result is a crosswalk with the area share, a
+split flag for a new ward that overlaps more than one old ward, and a no-match flag; it is never used
+to claim a result on the 2022 wards.
+
 ## Ethical considerations
 
 - **Caste and tribe.** Scheduled Caste and Scheduled Tribe population shares are excluded from the
@@ -220,7 +244,10 @@ uploaded data is held in the session only, never written to disk.
   coverage holds on average over wards, not for each ward; for the wards with the lowest and the
   highest official scores it is much lower (see Performance).
 - **Do not extrapolate.** The tool flags inputs outside the range of the 198 wards. Predictions for
-  such inputs, for later ward boundaries, for other cities or for other years are not supported.
+  such inputs, for later ward boundaries, for other cities or for other years are not supported, and
+  the model is not a forecast of later years: the target is the 2013 score. The dashboard's new-year
+  pages either apply the published averaging rule to uploaded front scores or retrain on an uploaded
+  measured total; they never extend the 2013 model forward.
 - **What-if changes are associations.** They show how the prediction moves when inputs change while
   everything else stays fixed. Some associations run against intuition, and none is an expected
   effect of an intervention.

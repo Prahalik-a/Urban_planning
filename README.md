@@ -194,7 +194,8 @@ identical CSV and JSON files.
 | 05 | `scripts/05_train_final_model.py` | 02 | `models/final_model.joblib`, `models/model_card.json`, `results/final_model_coefficients.csv` |
 | 06 | `scripts/06_ward_diagnostics.py` | 01, 02 | `results/ward_diagnostics.csv`, `results/ward_deficits.csv`, `results/ward_diagnostics_summary.json` |
 
-**Dashboard** (Map, Ward profile, Diagnostics, What-if, Compare wards, Rankings, About):
+**Dashboard** (Overview, Maps, Simulate rank, New year same city, Map, Ward profile, Diagnostics,
+What-if, Compare wards, Rankings, Ward recommendation, Scoring rule, About, Technical view):
 
 ```bash
 streamlit run dashboard/app.py
@@ -202,6 +203,17 @@ streamlit run dashboard/app.py
 
 It only reads the result files and never re-estimates anything. Pages, sources of every number and
 how to publish it on Streamlit Community Cloud: [dashboard/README.md](dashboard/README.md).
+
+A ward's position is shown as one of five bands of 20% of the 198 wards, counted from the lowest
+score up: bottom fifth, lower fifth, middle fifth, upper fifth and top fifth. The dashboard has three
+pages that use the bands: **Overview** (first), **Ward recommendation** (after Rankings) and
+**Technical view** (last, with the ledger of every number). The What-if page adds two model what-if
+sections below the single-input view: "Moves that change the band" and "The best the model allows".
+
+The limits are stated on the pages and again [below](#limitations): 198 wards
+of the 2009-2022 layering only (not the 243-ward 2022 layer), the model is not a forecast of later
+years, core wards cannot be separated from one another, the new-year rule is not published, and a
+2022 crosswalk from an uploaded boundary file is approximate.
 
 **Prediction tool** (predicted WQS with an 80% interval and extrapolation flags, from raw census and
 municipal columns or from the model's features):
@@ -298,6 +310,12 @@ together.
   intervals (see above), and with eight zones the leave-one-zone-out estimate rests on eight folds.
 - **Ward boundaries.** Everything refers to the 198 wards of the 2009-2022 delimitation. The results
   do not transfer to the 2022 (243-ward) or later delimitations, to other cities or to other years.
+  The New year, same city page can map a later boundary file onto these wards by area, but that
+  crosswalk is approximate and is shown as a crosswalk, never as a result.
+- **A new year is not a forecast.** The page for another year either computes the total by the
+  official averaging rule from five front scores, or retrains the model on a file with a measured
+  total; it never extends the 2013 model forward. Janaagraha's indicator rules, which would be needed
+  to build front scores from a raw survey, are not published.
 - **Timing.** The target is the 2013 index (survey 2012-13). The census inputs describe 2010-11; the
   municipal inventories are undated and later, and the solid-waste tables date from 2019. Rates
   divide these later counts by 2011 populations.

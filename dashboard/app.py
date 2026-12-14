@@ -2356,9 +2356,10 @@ def page_overview(data: Data, ward: int) -> None:
                 "is not in the data. This is an association, not a cause.")
     st.subheader("Wards in each band")
     band_table = pd.DataFrame({"Band": list(BAND_LABELS), "Wards": [counts[lb] for lb in BAND_LABELS],
-                               "Share of the wards": [counts[lb] / len(data.wards) for lb in BAND_LABELS]})
+                               "Share of the wards (%)": [100.0 * counts[lb] / len(data.wards)
+                                                          for lb in BAND_LABELS]})
     st.dataframe(band_table, hide_index=True, key="overview_bands",
-                 column_config={"Share of the wards": st.column_config.NumberColumn(format="percent")})
+                 column_config={"Share of the wards (%)": st.column_config.NumberColumn(format="%.1f%%")})
     st.caption(BAND_HELP)
     try:
         rounds = scoring_check()["rounds"]
@@ -2399,6 +2400,53 @@ def page_overview(data: Data, ward: int) -> None:
         st.error(f"The map cannot be drawn: {err}")
 
 
+def hide_static_index() -> None:
+    """Hide the row-number column that st.table always draws (it is not a number of the data)."""
+    if not st.session_state.get("static_index_css"):
+        st.session_state["static_index_css"] = True
+        st.markdown("<style>.stTable table th:first-child, .stTable table td:first-child "
+                    "{display: none;}</style>", unsafe_allow_html=True)
+
+
+def wrap_table(df: pd.DataFrame, nowrap: tuple[str, ...] = (), wide: dict[str, int] | None = None):
+    """A wrapped static table: st.table wraps long text (st.dataframe cannot), the running row number
+    is hidden, short columns never break a word, and long columns get a minimum width.
+
+    pandas' Styler refuses a frame with a repeated index value or a repeated column name, so the index
+    is reset and every column is given a unique name here, for every table that uses this helper."""
+    hide_static_index()
+    df = df.reset_index(drop=True).copy()
+    seen: set[str] = set()
+    names: list[str] = []
+    first: dict[str, str] = {}
+    for col in df.columns:
+        base = str(col)
+        name, n = base, 2
+        while name in seen:
+            name, n = f"{base} ({n})", n + 1
+        seen.add(name)
+        names.append(name)
+        first.setdefault(base, name)
+    df.columns = names
+    styled = df.style
+    if nowrap:
+        short = [first.get(name, name) for name in nowrap if first.get(name, name) in seen]
+        if short:
+            styled = styled.set_properties(subset=short, **{"white-space": "nowrap"})
+            for name in short:
+                col = list(df.columns).index(name) + 2  # +1 for the index column, +1 for 1-based CSS
+                styled = styled.set_table_styles([{"selector": f"th:nth-child({col})",
+                                                  "props": [("white-space", "nowrap")]}], overwrite=False)
+    for name, px in (wide or {}).items():
+        name = first.get(name, name)
+        if name not in seen:
+            continue
+        col = list(df.columns).index(name) + 2          # +1 for the blank index column, +1 for 1-based CSS
+        styled = styled.set_table_styles([{"selector": f"td:nth-child({col}), th:nth-child({col})",
+                                          "props": [("min-width", f"{px}px")]}], overwrite=False)
+    return styled
+
+
 def page_recommendation(data: Data, ward: int) -> None:
     """The wards to look at first, by one stated rule, with the biggest single lever of each."""
     st.header("Ward recommendation: the wards to look at first")
@@ -2414,24 +2462,20 @@ def page_recommendation(data: Data, ward: int) -> None:
     if table.empty:
         st.warning("No ward can be ordered by this rule with the current inputs.")
         return
-    st.dataframe(table.drop(columns=["feature"]), hide_index=True, key="recommendation_table",
-                 column_order=["Ward", "Zone", "Band", "Deficit fronts", "Biggest lever",
-                               "Change associated with it", "Band change", "Reliability"],
-                 column_config={
-                     "Ward": st.column_config.NumberColumn(width="small"),
-                     "Zone": st.column_config.TextColumn(width="small"),
-                     "Band": st.column_config.TextColumn(width="small"),
-                     "Deficit fronts": st.column_config.TextColumn(width="medium"),
-                     "Biggest lever": st.column_config.TextColumn(width="medium"),
-                     "Change associated with it": st.column_config.NumberColumn(format="%+.2f",
-                                                                                width="small"),
-                     "Band change": st.column_config.TextColumn(width="medium"),
-                     "Reliability": st.column_config.TextColumn(width="medium")})
+    shown = table.drop(columns=["feature"])[["Ward", "Zone", "Band", "Deficit fronts", "Biggest lever",
+                                              "Change associated with it", "Band change", "Reliability"]].copy()
+    shown["Change associated with it"] = shown["Change associated with it"].map(
+        lambda v: "-" if pd.isna(v) else f"{v:+.2f}")
+    shown = shown.rename(columns={"Change associated with it": "Change"})
+    st.table(wrap_table(shown, nowrap=("Ward", "Zone", "Band", "Change"),
+                        wide={"Deficit fronts": 250, "Biggest lever": 170, "Band change": 120,
+                              "Reliability": 150}))
     st.caption("Deficit fronts come from the Diagnostics page rule (a service domain that lowers this "
                "ward's out-of-fold prediction by the material threshold in most cross-validation repeats). The "
                "biggest lever is the input whose best observed level is associated with the largest rise in "
                "the prediction; its change and range come from the final model's ward bootstrap. The levels "
-               "are values a real ward already reached, not a costed project.")
+               "are values a real ward already reached, not a costed project. 'Change' is the change that "
+               "comes with the biggest lever at its best observed level.")
     st.markdown(f"**Not a funding order.** The rule orders wards by what the data describe; it says nothing "
                 f"about what a project would achieve. Among the {data.metrics['within_group']['core']['n']} "
                 f"core wards the model does not separate better from worse wards (R² "
@@ -2512,7 +2556,9 @@ def page_technical(data: Data, ward: int) -> None:
     except (FileNotFoundError, KeyError, ValueError) as err:
         st.warning(f"The leakage report cannot be read: {err}")
     st.subheader("The ledger: every number on these pages")
-    st.dataframe(pd.DataFrame(ledger_rows(data, card)), hide_index=True, key="technical_ledger")
+    ledger = pd.DataFrame(ledger_rows(data, card))
+    st.table(wrap_table(ledger, nowrap=("Number",), wide={"Value": 220, "Where it comes from": 260,
+                                                          "File": 230}))
     st.caption("Every figure on the shipped pages is read from one of the files above at run time. No number "
                "is typed into the dashboard. Associations, not causes.")
 
@@ -2526,20 +2572,19 @@ def whatif_band_moves(data: Data, ward: int, final: dict) -> pd.DataFrame:
                "model and the change is read against its ward-bootstrap range. Answers to one census question "
                "keep that question's total, so one answer per question is set and the others re-balance.")
     cases = front_cases(data, final, ward)
-    st.dataframe(cases[["Front", "Level", "Inputs set", "New score", "Change", "Change range", "Old band",
-                        "New band", "Bands moved", "Verdict"]],
-                 hide_index=True, key="whatif_front_cases",
-                 column_config={
-                     "Front": st.column_config.TextColumn(width="small"),
-                     "Level": st.column_config.TextColumn(width="small"),
-                     "Inputs set": st.column_config.NumberColumn(width="small"),
-                     "New score": st.column_config.NumberColumn(format="%.2f", width="small"),
-                     "Change": st.column_config.NumberColumn(format="%+.2f", width="small"),
-                     "Change range": st.column_config.TextColumn(width="small"),
-                     "Old band": st.column_config.TextColumn(width="small"),
-                     "New band": st.column_config.TextColumn(width="small"),
-                     "Bands moved": st.column_config.NumberColumn(width="small"),
-                     "Verdict": st.column_config.TextColumn(width="large")})
+    shown = pd.DataFrame({
+        "Front": cases["Front"],
+        "Level": cases["Level"],
+        "Inputs set": cases["Inputs set"],
+        "New score": cases["New score"].map(lambda v: f"{v:.2f}"),
+        "Change (range)": ["-" if pd.isna(c) else f"{c:+.2f} ({r})"
+                           for c, r in zip(cases["Change"], cases["Change range"])],
+        "Band": [f"{b} (no change)" if a == b else (f"{a} to {b}" if b != "-" else f"{a} (cannot be set)")
+                 for a, b in zip(cases["Old band"], cases["New band"])],
+        "Bands moved": cases["Bands moved"],
+        "Verdict": cases["Verdict"]})
+    st.table(wrap_table(shown, nowrap=("Front", "Level", "Inputs set", "New score", "Bands moved"),
+                        wide={"Verdict": 250}))
     st.markdown("**The levels are values a real ward already reached, not a costed project.** The model "
                 "associates each level with the band in the row; it does not say that a project would reach "
                 "that level or move the band. A row is called inside the model's error when the range of the "
@@ -2577,9 +2622,10 @@ def whatif_best_allowed(data: Data, ward: int, final: dict) -> tuple[dict, pd.Da
                      "This ward": fmt_display(f, to_display(f, wi.x_orig[f]), data.dictionary),
                      "Best setting": fmt_display(f, to_display(f, wi.x_mod[f]), data.dictionary),
                      "Change in predicted WQS": float(split[f]), "feature": f})
-    st.dataframe(pd.DataFrame(rows).drop(columns=["feature"]), hide_index=True, key="whatif_best_inputs",
-                 column_config={"Change in predicted WQS":
-                                st.column_config.NumberColumn(format="%+.4f")})
+    best_table = pd.DataFrame(rows).drop(columns=["feature"])
+    best_table["Change in predicted WQS"] = best_table["Change in predicted WQS"].map(lambda v: f"{v:+.4f}")
+    st.table(wrap_table(best_table, nowrap=("Unit", "This ward", "Best setting",
+                                              "Change in predicted WQS"), wide={"Input": 260}))
     st.warning("**An upper bound of the model, not a plan.** It sets every input at its best at once, which no "
                "real project does, and it holds every other input of the ward fixed. Read it as the most the "
                "model can say about this ward, not as an expected outcome. Core wards keep the core caveat.")
@@ -2657,7 +2703,7 @@ def page_whatif(data: Data, ward: int) -> None:
     c1.metric("Change in predicted WQS", fmt_change(summary["change"]), border=True,
               help="predict(modified inputs) minus predict(this ward's inputs), final ridge model. Exactly "
                    "0 when nothing is changed.")
-    c2.metric(f"{float(final['bootstrap_level']):.0%} bootstrap range of the change",
+    c2.metric(f"{float(final['bootstrap_level']):.0%} range of the change",
               f"{fmt_change(summary['lo'])} to {fmt_change(summary['hi'])}" if summary["change"] != 0
               else "0.000 to 0.000",
               border=True, help=f"From {len(final['bootstrap_coefs'])} ward-bootstrap refits of the final model at "
@@ -2773,22 +2819,26 @@ def page_simulate(data: Data, ward: int) -> None:
     d2.metric("Change in predicted WQS", fmt_change(summary["change"]), border=True,
               help="predict(modified inputs) minus predict(this ward's inputs), final ridge model. Exactly "
                    "0 when nothing is changed.")
-    d3.metric(f"{float(final['bootstrap_level']):.0%} bootstrap range of the change",
+    d3.metric(f"{float(final['bootstrap_level']):.0%} range of the change",
               f"{fmt_change(summary['lo'])} to {fmt_change(summary['hi'])}" if summary["change"] != 0
               else "0.000 to 0.000", border=True,
               help=f"From {len(final['bootstrap_coefs'])} ward-bootstrap refits of the final model at its "
                    "fixed penalty.")
-    d4.metric("Band on the model's prediction, after the change", new_band, border=True, help=BAND_HELP)
+    d4.metric("Band after the change", new_band, border=True, help=BAND_HELP)
     if moved == 0:
         move_text = f"The model band does not change: it stays the {new_band}."
     else:
         move_text = (f"The model band moves {'up' if moved > 0 else 'down'} {abs(moved)} "
                      f"band{'s' if abs(moved) > 1 else ''}: from the {band_mod} to the {new_band}.")
+    if summary["change"] == 0:   # nothing changed: show the ward's own prediction interval, as above
+        score_lo, score_hi = float(row["pi80_lo"]), float(row["pi80_hi"])
+        source = "the ward's 80% prediction interval"
+    else:
+        source = f"the {float(final['bootstrap_level']):.0%} interval on the change"
     best_new, worst_new = model_rank_range(score_lo, score_hi, others_model)
     st.markdown(f"**{move_text}** The ranks that fit this score range are {best_new} to {worst_new} of "
-                f"{n_wards} (a higher score is a better rank). That range comes from the "
-                f"{float(final['bootstrap_level']):.0%} interval on the score, not from re-ranking the wards "
-                "one at a time.")
+                f"{n_wards} (a higher score is a better rank). That range comes from {source}, not from "
+                "re-ranking the wards one at a time.")
     reliable, why = move_reliability(summary["lo"], summary["hi"], moved)
     if reliable:
         st.info("**Can you trust this move?** Only as a lead to check. The range of the change does not "

@@ -47,8 +47,21 @@ error.
 | **Ward recommendation** | The wards to look at first, by one stated rule (bottom band first, then more material deficit fronts, then larger deficits): ward, zone, band, the deficit fronts by name, the biggest single lever from the what-if machinery, the band change it associates with, and "inside the model's error" when that move is not reliable. | A funding order, or evidence that a core ward is worse than another core ward |
 | **Scoring rule** | The official rule (the 2013 score is the average of the five fronts, quoted from the Databook), the check on this project's data (fitted weights, R², residual SD, mean gap), the check on the Databook's own table (largest gap 0.006), the 2010 weights for contrast, and why a band and not a rank. | A new model or different weights: the model is unchanged and never uses the five fronts as inputs |
 | **About** | Accuracy (read from `results/metrics.json`), a comparison of the learners, data sources and licences, limitations, and the citation. | The withdrawn leaky accuracy of the earlier draft |
-
 | **Technical view** (last) | The model (ridge, penalty, inputs, target, seed, interval method), the metrics with their intervals, the baselines and the other learners (the trees are not better), the leakage checks and what was withdrawn, the test count, and a ledger of every number on the pages with the file it is read from. | That the target is any year other than 2013, or a forecast of later years |
+
+## Limits (the same on every page)
+
+- **198 wards only.** Everything refers to the 2009-2022 delimitation. The 243-ward 2022 layer is not
+  in the app, and the map draws the 198-ward layer that matches the data.
+- **Not a forecast.** The target is the 2013 score. The model is not a forecast of later years, and
+  no page promises what a change would achieve.
+- **The core cannot be separated.** Among the core wards the model does not tell better from worse
+  wards, so a band or a recommendation is not evidence that one core ward is worse than another.
+- **The new-year rule is not published.** Front scores for another year must come from Janaagraha's
+  own indicator rules, which are not published; the app accepts front scores but cannot build them.
+- **The 2022 crosswalk is approximate.** A later boundary file is matched to these wards by shared
+  area; a new ward that overlaps two old ones is flagged as split, and one that overlaps none is
+  marked no match and never guessed.
 
 ## Files it reads
 

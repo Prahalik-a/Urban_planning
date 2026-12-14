@@ -89,7 +89,9 @@ def metric(at: AppTest, label: str) -> str:
 
 
 def frame_with(at: AppTest, column: str) -> pd.DataFrame:
+    """The first table (interactive dataframe or wrapped static table) that has this column."""
     found = [d.value for d in at.dataframe if column in d.value.columns]
+    found += [t.value for t in at.table if column in getattr(t.value, "columns", [])]
     assert found, f"no table with column {column!r}"
     return found[0]
 
@@ -160,7 +162,7 @@ def test_missing_artefact_names_the_command(app, monkeypatch, tmp_path):
 def test_whatif_defaults_show_exactly_zero(ward, data):
     at = goto(new_app(), ward, "What-if")
     assert metric(at, "Change in predicted WQS") == "0.000"
-    assert metric(at, "90% bootstrap range of the change") == "0.000 to 0.000"
+    assert metric(at, "90% range of the change") == "0.000 to 0.000"
     # choosing inputs without moving their sliders changes nothing either
     at.multiselect(key="wi_features").set_value(["busstops_per_km2", "drain_closed", "log_busroutes",
                                                  "lights_per_km", "water_tap_treated"]).run()
@@ -505,7 +507,7 @@ def test_whatif_counts_come_from_the_model_file(final_model):
     text = APP.read_text(encoding="utf-8")
     assert "500 ward-bootstrap" not in text and "WHATIF_LEVEL" not in text
     at = goto(new_app(), 6, "What-if")
-    assert f"{final_model['bootstrap_level']:.0%} bootstrap range of the change" in [m.label for m in at.metric]
+    assert f"{final_model['bootstrap_level']:.0%} range of the change" in [m.label for m in at.metric]
 
 
 # --------------------------------------------------------------------------------------------------
@@ -992,10 +994,11 @@ def test_overview_shows_the_headline_numbers_from_the_files(app, data):
     text = page_text(at)
     assert f"{rc['r2_ci95'][0]:.3f} to {rc['r2_ci95'][1]:.3f}" in text
     assert "243" in text and "not in the app" in text
-    band = frame_with(at, "Share of the wards")
+    band = frame_with(at, "Share of the wards (%)")
     assert band["Band"].tolist() == list(app.BAND_LABELS)
     assert band["Wards"].tolist() == [int((data.bands_official == lb).sum()) for lb in app.BAND_LABELS]
     assert band["Wards"].sum() == len(data.wards)
+    assert abs(band["Share of the wards (%)"].sum() - 100.0) < 1e-9
     assert "How to read this app" in text
     # the stability facts are read from the Databook's two rounds, not typed in
     rounds = app.scoring_check()["rounds"]
@@ -1012,7 +1015,7 @@ def test_recommendation_page_states_its_rule_and_keeps_the_order(app, data, fina
     assert f"{data.metrics['within_group']['core']['r2_around_group_mean']:.2f}" in text
     table = frame_with(at, "Reliability")
     assert list(table.columns) == ["Ward", "Zone", "Band", "Deficit fronts", "Biggest lever",
-                                   "Change associated with it", "Band change", "Reliability"]
+                                   "Change", "Band change", "Reliability"]
     assert len(table) == 20
     assert set(table["Reliability"]) <= {RELIABLE, INSIDE}
     # the rule: bottom band first, then more deficit fronts, then the larger deficits
@@ -1094,6 +1097,32 @@ def test_whatif_page_keeps_the_single_input_view_and_adds_both_sections(app):
     assert "Best predicted score" in [m.label for m in at.metric]
     best = frame_with(at, "Change in predicted WQS")
     assert len(best) == 8
+
+
+def test_wrap_table_accepts_a_frame_with_a_repeated_index_and_column(app):
+    """Prahalika's crash: pandas' Styler refuses a repeated index value or column name, so wrap_table must
+    make both unique before any table is drawn (the live error was on What-if, "Moves that change the band")."""
+    frame = pd.DataFrame([[1.0, 2.0], [3.0, 4.0]], columns=["Change", "Change"], index=[6, 6])
+    styled = app.wrap_table(frame, nowrap=("Change",), wide={"Change": 120})   # must not raise
+    assert styled.data.index.is_unique
+    assert styled.data.columns.is_unique
+    assert list(styled.data.columns) == ["Change", "Change (2)"]
+    assert list(styled.data["Change"]) == [1.0, 3.0]
+    styled.set_properties(subset=["Change"], **{"white-space": "nowrap"})     # the call that raised
+    assert "Change" in styled.to_html()
+
+
+@pytest.mark.parametrize("ward", (6, 168))
+def test_whatif_band_moves_table_renders_for_two_wards(shared_app, ward):
+    """Both new sections on What-if draw their tables for a second ward, so the Styler crash cannot return."""
+    at = goto(shared_app, ward, "What-if")
+    cases = frame_with(at, "Bands moved")
+    assert len(cases) == 10
+    assert list(cases.columns)[-1] == "Verdict"
+    assert cases["Front"].nunique() == 5            # five fronts, two levels each
+    best = frame_with(at, "Change in predicted WQS")
+    assert len(best) == 8
+    assert best["Input"].notna().all()
 
 
 def test_best_allowed_setting_stays_observed_and_reproduces_its_score(app, data, final_model):
