@@ -1,0 +1,2 @@
+delta_r2,share_repeats_better,ci95_corrected_t,ci95_cluster_bootstrap,se_corrected,t_corrected,p_corrected,n_folds,n_test_per_fold,n_train_per_fold,n_clusters,model,r2_compmean,rmse_compmean,spearman_compmean,spearman_of_repeat_averaged_preds_with_direct_ridge
+0.024215907925446423,1.0,"[-0.0010897069450154714, 0.04952152279590831]","[0.009600757581804092, 0.04632137765906488]",0.012592519256264322,1.9230391816474597,0.06029666309240284,50,39.6,158.4,28,mean_of_five_component_predictions,0.36501096191416366,0.5689278407580016,0.5197166624284145,0.99024502608412

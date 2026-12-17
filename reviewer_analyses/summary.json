@@ -1,0 +1,2317 @@
+{
+ "generated_by": "reviewer_analyses/scripts/run_analyses.py",
+ "head": "7166792",
+ "inputs": {
+  "n_wards": 198,
+  "n_features": 105,
+  "splits": "repeated 5-fold x 10, seed 2026 (same as results/oof_predictions.csv)",
+  "target": "wqs_2013 (official 2013 Databook WQS, 0-10)"
+ },
+ "A1_group_spread": {
+  "overall_mean_wqs": 4.354949,
+  "overall_sd_wqs": 0.71582,
+  "total_ss": 100.942349,
+  "within_ss": 72.418515,
+  "between_ss": 28.523834,
+  "within_group_variance_share": 0.717425,
+  "between_group_variance_share": 0.282575,
+  "groups": [
+   {
+    "group": "core",
+    "n": 132,
+    "mean_wqs": 4.623333,
+    "sd_wqs": 0.515386,
+    "var_wqs": 0.265622,
+    "within_group_ss": 34.796533,
+    "share_of_total_ss": 0.344717,
+    "residual_mean": 0.046557,
+    "residual_sd": 0.539091,
+    "residual_rmse": 0.539059
+   },
+   {
+    "group": "outer",
+    "n": 66,
+    "mean_wqs": 3.818182,
+    "sd_wqs": 0.760789,
+    "var_wqs": 0.5788,
+    "within_group_ss": 37.621982,
+    "share_of_total_ss": 0.372708,
+    "residual_mean": -0.10139,
+    "residual_sd": 0.643561,
+    "residual_rmse": 0.646665
+   }
+  ],
+  "headline_within_group_skill": {
+   "core": {
+    "r2_around_group_mean": -0.113105,
+    "spearman": 0.03811
+   },
+   "outer": {
+    "r2_around_group_mean": 0.260818,
+    "spearman": 0.560952
+   }
+  }
+ },
+ "A2_coverage_by_prediction": {
+  "note": "shown intervals = ward_table.csv pi80_lo/hi (CV+ bounds averaged over repeats); all-repeat = the 10 x 5 nested CV+ rows of results/cvplus_intervals.csv",
+  "overall_shown_coverage": 0.80303,
+  "overall_shown_width": 1.52419,
+  "overall_all_repeat_coverage": 0.804545,
+  "overall_all_repeat_width": 1.52419,
+  "by_predicted_quintile": [
+   {
+    "pred_bin": "P1",
+    "n_wards": 40,
+    "pred_min": 3.35089,
+    "pred_max": 3.939252,
+    "coverage_shown_intervals": 0.725,
+    "mean_width_shown": 1.525105,
+    "n_ward_repeats": 400,
+    "coverage_all_repeats": 0.735,
+    "mean_width_all_repeats": 1.525105
+   },
+   {
+    "pred_bin": "P2",
+    "n_wards": 39,
+    "pred_min": 3.959595,
+    "pred_max": 4.398515,
+    "coverage_shown_intervals": 0.717949,
+    "mean_width_shown": 1.52462,
+    "n_ward_repeats": 390,
+    "coverage_all_repeats": 0.738462,
+    "mean_width_all_repeats": 1.52462
+   },
+   {
+    "pred_bin": "P3",
+    "n_wards": 40,
+    "pred_min": 4.398917,
+    "pred_max": 4.55704,
+    "coverage_shown_intervals": 0.85,
+    "mean_width_shown": 1.527103,
+    "n_ward_repeats": 400,
+    "coverage_all_repeats": 0.85,
+    "mean_width_all_repeats": 1.527103
+   },
+   {
+    "pred_bin": "P4",
+    "n_wards": 39,
+    "pred_min": 4.563678,
+    "pred_max": 4.661339,
+    "coverage_shown_intervals": 0.948718,
+    "mean_width_shown": 1.5246,
+    "n_ward_repeats": 390,
+    "coverage_all_repeats": 0.948718,
+    "mean_width_all_repeats": 1.5246
+   },
+   {
+    "pred_bin": "P5",
+    "n_wards": 40,
+    "pred_min": 4.666241,
+    "pred_max": 5.168067,
+    "coverage_shown_intervals": 0.775,
+    "mean_width_shown": 1.519542,
+    "n_ward_repeats": 400,
+    "coverage_all_repeats": 0.7525,
+    "mean_width_all_repeats": 1.519542
+   }
+  ],
+  "by_predicted_decile": [
+   {
+    "pred_bin": "D1",
+    "n_wards": 20,
+    "pred_min": 3.35089,
+    "pred_max": 3.750261,
+    "coverage_shown_intervals": 0.75,
+    "mean_width_shown": 1.525215,
+    "n_ward_repeats": 200,
+    "coverage_all_repeats": 0.775,
+    "mean_width_all_repeats": 1.525215
+   },
+   {
+    "pred_bin": "D2",
+    "n_wards": 20,
+    "pred_min": 3.762938,
+    "pred_max": 3.939252,
+    "coverage_shown_intervals": 0.7,
+    "mean_width_shown": 1.524995,
+    "n_ward_repeats": 200,
+    "coverage_all_repeats": 0.695,
+    "mean_width_all_repeats": 1.524995
+   },
+   {
+    "pred_bin": "D3",
+    "n_wards": 20,
+    "pred_min": 3.959595,
+    "pred_max": 4.244879,
+    "coverage_shown_intervals": 0.85,
+    "mean_width_shown": 1.529374,
+    "n_ward_repeats": 200,
+    "coverage_all_repeats": 0.88,
+    "mean_width_all_repeats": 1.529374
+   },
+   {
+    "pred_bin": "D4",
+    "n_wards": 19,
+    "pred_min": 4.269206,
+    "pred_max": 4.398515,
+    "coverage_shown_intervals": 0.578947,
+    "mean_width_shown": 1.519616,
+    "n_ward_repeats": 190,
+    "coverage_all_repeats": 0.589474,
+    "mean_width_all_repeats": 1.519616
+   },
+   {
+    "pred_bin": "D5",
+    "n_wards": 20,
+    "pred_min": 4.398917,
+    "pred_max": 4.46359,
+    "coverage_shown_intervals": 0.8,
+    "mean_width_shown": 1.525677,
+    "n_ward_repeats": 200,
+    "coverage_all_repeats": 0.8,
+    "mean_width_all_repeats": 1.525677
+   },
+   {
+    "pred_bin": "D6",
+    "n_wards": 20,
+    "pred_min": 4.469525,
+    "pred_max": 4.55704,
+    "coverage_shown_intervals": 0.9,
+    "mean_width_shown": 1.528529,
+    "n_ward_repeats": 200,
+    "coverage_all_repeats": 0.9,
+    "mean_width_all_repeats": 1.528529
+   },
+   {
+    "pred_bin": "D7",
+    "n_wards": 19,
+    "pred_min": 4.563678,
+    "pred_max": 4.607353,
+    "coverage_shown_intervals": 1.0,
+    "mean_width_shown": 1.527215,
+    "n_ward_repeats": 190,
+    "coverage_all_repeats": 1.0,
+    "mean_width_all_repeats": 1.527215
+   },
+   {
+    "pred_bin": "D8",
+    "n_wards": 20,
+    "pred_min": 4.609674,
+    "pred_max": 4.661339,
+    "coverage_shown_intervals": 0.9,
+    "mean_width_shown": 1.522115,
+    "n_ward_repeats": 200,
+    "coverage_all_repeats": 0.9,
+    "mean_width_all_repeats": 1.522115
+   },
+   {
+    "pred_bin": "D9",
+    "n_wards": 20,
+    "pred_min": 4.666241,
+    "pred_max": 4.755097,
+    "coverage_shown_intervals": 0.8,
+    "mean_width_shown": 1.515208,
+    "n_ward_repeats": 200,
+    "coverage_all_repeats": 0.745,
+    "mean_width_all_repeats": 1.515208
+   },
+   {
+    "pred_bin": "D10",
+    "n_wards": 20,
+    "pred_min": 4.758406,
+    "pred_max": 5.168067,
+    "coverage_shown_intervals": 0.75,
+    "mean_width_shown": 1.523876,
+    "n_ward_repeats": 200,
+    "coverage_all_repeats": 0.76,
+    "mean_width_all_repeats": 1.523876
+   }
+  ],
+  "by_outcome_quintile_existing": {
+   "Q1_lowest": 0.6125,
+   "Q2": 0.887179,
+   "Q3": 1.0,
+   "Q4": 0.989744,
+   "Q5_highest": 0.54
+  },
+  "by_leverage_quartile": [
+   {
+    "bin": "L1_lowest",
+    "n_wards": 50,
+    "leverage_min": 0.018753,
+    "leverage_max": 0.036745,
+    "distance_min": 0.532696,
+    "distance_max": 0.882289,
+    "coverage_shown_intervals": 0.88,
+    "mean_width_shown": 1.517204,
+    "coverage_all_repeats": 0.884,
+    "mean_width_all_repeats": 1.517204
+   },
+   {
+    "bin": "L2",
+    "n_wards": 49,
+    "leverage_min": 0.036838,
+    "leverage_max": 0.057156,
+    "distance_min": 0.626746,
+    "distance_max": 0.98434,
+    "coverage_shown_intervals": 0.795918,
+    "mean_width_shown": 1.5244,
+    "coverage_all_repeats": 0.779592,
+    "mean_width_all_repeats": 1.5244
+   },
+   {
+    "bin": "L3",
+    "n_wards": 49,
+    "leverage_min": 0.057896,
+    "leverage_max": 0.08405,
+    "distance_min": 0.771372,
+    "distance_max": 1.213357,
+    "coverage_shown_intervals": 0.755102,
+    "mean_width_shown": 1.518792,
+    "coverage_all_repeats": 0.767347,
+    "mean_width_all_repeats": 1.518792
+   },
+   {
+    "bin": "L4_highest",
+    "n_wards": 50,
+    "leverage_min": 0.084585,
+    "leverage_max": 0.301069,
+    "distance_min": 0.95328,
+    "distance_max": 2.270484,
+    "coverage_shown_intervals": 0.78,
+    "mean_width_shown": 1.536259,
+    "coverage_all_repeats": 0.786,
+    "mean_width_all_repeats": 1.536259
+   }
+  ],
+  "by_distance_quartile": [
+   {
+    "bin": "T1_lowest",
+    "n_wards": 50,
+    "leverage_min": 0.018753,
+    "leverage_max": 0.045529,
+    "distance_min": 0.532696,
+    "distance_max": 0.748201,
+    "coverage_shown_intervals": 0.88,
+    "mean_width_shown": 1.521001,
+    "coverage_all_repeats": 0.88,
+    "mean_width_all_repeats": 1.521001
+   },
+   {
+    "bin": "T2",
+    "n_wards": 49,
+    "leverage_min": 0.030726,
+    "leverage_max": 0.071957,
+    "distance_min": 0.75422,
+    "distance_max": 0.884535,
+    "coverage_shown_intervals": 0.857143,
+    "mean_width_shown": 1.522189,
+    "coverage_all_repeats": 0.85102,
+    "mean_width_all_repeats": 1.522189
+   },
+   {
+    "bin": "T3",
+    "n_wards": 49,
+    "leverage_min": 0.039232,
+    "leverage_max": 0.106751,
+    "distance_min": 0.891301,
+    "distance_max": 1.12705,
+    "coverage_shown_intervals": 0.734694,
+    "mean_width_shown": 1.520239,
+    "coverage_all_repeats": 0.730612,
+    "mean_width_all_repeats": 1.520239
+   },
+   {
+    "bin": "T4_highest",
+    "n_wards": 50,
+    "leverage_min": 0.072014,
+    "leverage_max": 0.301069,
+    "distance_min": 1.130002,
+    "distance_max": 2.270484,
+    "coverage_shown_intervals": 0.74,
+    "mean_width_shown": 1.533211,
+    "coverage_all_repeats": 0.756,
+    "mean_width_all_repeats": 1.533211
+   }
+  ],
+  "leverage_definition": "hat diagonal of the final ridge fit (alpha 731.824222) on standardised features; distance = root mean square of standardised feature values",
+  "spearman_leverage_vs_distance": 0.93279,
+  "spearman_leverage_vs_pred_oof": -0.36334,
+  "spearman_leverage_vs_abs_residual": 0.110192,
+  "spearman_leverage_vs_covered_shown": -0.120087,
+  "leverage_range": [
+   0.018753,
+   0.301069
+  ]
+ },
+ "A3_abstention_validation": {
+  "flag_rule": "ward_diagnostics.csv material = True for the domain (out-of-fold contribution sum <= -0.10 WQS points in >= 8 of 10 repeats); stability 0.80, tau 0.10",
+  "observed_deficit_rule": "observed component score in the bottom quintile of that component (lowest 20%, n=40)",
+  "material_observed_deficit_rule": "observed component score at least 0.50 points below the city median of that component",
+  "domains": [
+   {
+    "domain": "Household water access",
+    "observed_component": "water_2013",
+    "n_wards": 198,
+    "n_flagged": 39,
+    "share_flagged": 0.19697,
+    "flagged_mean": 3.192051,
+    "flagged_sd": 1.730047,
+    "flagged_median": 3.1,
+    "rest_mean": 4.028994,
+    "rest_sd": 1.43302,
+    "mean_difference_flagged_minus_rest": -0.836942,
+    "mannwhitney_p": 0.002742,
+    "city_median": 3.745,
+    "bottom_quintile_threshold": 2.73,
+    "n_bottom_quintile": 41,
+    "tp": 17,
+    "precision_bottom_quintile_rule": 0.435897,
+    "recall_bottom_quintile_rule": 0.414634,
+    "f1_bottom_quintile_rule": 0.425,
+    "flagged_in_bottom_quintile": 17,
+    "flagged_below_city_median": 24,
+    "flagged_material_observed_deficit_0.5_below_median": 21,
+    "n_observed_0.5_below_median": 71
+   },
+   {
+    "domain": "Household sanitation and drainage",
+    "observed_component": "sanitation_2013",
+    "n_wards": 198,
+    "n_flagged": 38,
+    "share_flagged": 0.191919,
+    "flagged_mean": 3.391053,
+    "flagged_sd": 1.223143,
+    "flagged_median": 3.7,
+    "rest_mean": 3.819312,
+    "rest_sd": 1.224306,
+    "mean_difference_flagged_minus_rest": -0.42826,
+    "mannwhitney_p": 0.103792,
+    "city_median": 3.75,
+    "bottom_quintile_threshold": 2.62,
+    "n_bottom_quintile": 40,
+    "tp": 13,
+    "precision_bottom_quintile_rule": 0.342105,
+    "recall_bottom_quintile_rule": 0.325,
+    "f1_bottom_quintile_rule": 0.333333,
+    "flagged_in_bottom_quintile": 13,
+    "flagged_below_city_median": 21,
+    "flagged_material_observed_deficit_0.5_below_median": 16,
+    "n_observed_0.5_below_median": 71
+   }
+  ],
+  "n_wards_with_any_material_deficit": 52,
+  "n_wards_without_material_deficit": 146,
+  "material_domain_counts_in_shipped_file": {
+   "Energy": 1,
+   "Household sanitation and drainage": 38,
+   "Household water access": 39
+  }
+ },
+ "A4_component_models": {
+  "design": "ridge (StandardScaler + RidgeCV on the same 60 alphas, tuned in each training fold) on the same 105 features and the same repeated 5-fold x 10 splits (seed 2026)",
+  "components": [
+   {
+    "component": "water_2013",
+    "label": "Household water access",
+    "r2": 0.094095,
+    "r2_sd": 0.0169,
+    "r2_ci95_lo": 0.013966,
+    "r2_ci95_hi": 0.161238,
+    "rmse": 1.450889,
+    "spearman": 0.306333,
+    "spearman_sd": 0.022742
+   },
+   {
+    "component": "environment_2013",
+    "label": "Living environment",
+    "r2": -0.019168,
+    "r2_sd": 0.015253,
+    "r2_ci95_lo": -0.057749,
+    "r2_ci95_hi": 0.00491,
+    "rmse": 1.164025,
+    "spearman": -0.072334,
+    "spearman_sd": 0.049116
+   },
+   {
+    "component": "sanitation_2013",
+    "label": "Household sanitation and drainage",
+    "r2": -0.013658,
+    "r2_sd": 0.012458,
+    "r2_ci95_lo": -0.059523,
+    "r2_ci95_hi": 0.014866,
+    "rmse": 1.237858,
+    "spearman": 0.012748,
+    "spearman_sd": 0.037346
+   },
+   {
+    "component": "mobility_2013",
+    "label": "Mobility",
+    "r2": 0.071652,
+    "r2_sd": 0.024141,
+    "r2_ci95_lo": -0.030156,
+    "r2_ci95_hi": 0.142408,
+    "rmse": 0.821386,
+    "spearman": 0.248128,
+    "spearman_sd": 0.029008
+   },
+   {
+    "component": "amenities_2013",
+    "label": "Amenities",
+    "r2": 0.561444,
+    "r2_sd": 0.018596,
+    "r2_ci95_lo": 0.436682,
+    "r2_ci95_hi": 0.668071,
+    "rmse": 1.265702,
+    "spearman": 0.697858,
+    "spearman_sd": 0.012289
+   }
+  ],
+  "mean_of_five_predictions": {
+   "r2": 0.365011,
+   "rmse": 0.568928,
+   "spearman": 0.519717,
+   "comparison_vs_direct_ridge": {
+    "delta_r2": 0.024216,
+    "share_repeats_better": 1.0,
+    "ci95_corrected_t": [
+     -0.00109,
+     0.049522
+    ],
+    "ci95_cluster_bootstrap": [
+     0.009601,
+     0.046321
+    ],
+    "se_corrected": 0.012593,
+    "t_corrected": 1.923039,
+    "p_corrected": 0.060297,
+    "n_folds": 50,
+    "n_test_per_fold": 39.6,
+    "n_train_per_fold": 158.4,
+    "n_clusters": 28,
+    "tost": {
+     "0.02": {
+      "p_tost": 0.630396,
+      "equivalent_5pct": false
+     },
+     "0.05": {
+      "p_tost": 0.022991,
+      "equivalent_5pct": true
+     },
+     "0.10": {
+      "p_tost": 0.0,
+      "equivalent_5pct": true
+     }
+    },
+    "model": "mean_of_five_component_predictions",
+    "r2_compmean": 0.365011,
+    "rmse_compmean": 0.568928,
+    "spearman_compmean": 0.519717,
+    "spearman_of_repeat_averaged_preds_with_direct_ridge": 0.990245
+   },
+   "delta_definition": "delta R^2 = R^2(mean of five component predictions) - R^2(direct composite ridge)"
+  },
+  "note_components_sum": "the official WQS is (to rounding) the equal-weight mean of the five component scores; the difference between the row mean of the five components and wqs_2013 is at most 0.006 points"
+ },
+ "A5_paired_delta_tost": {
+  "delta_definition": "delta R^2 = R^2(ridge) - R^2(comparator); positive = ridge higher",
+  "pre_chosen_margin": "none: the repository states no pre-registered equivalence margin; all three margins (0.02, 0.05, 0.10 R^2) are reported. 0.05 is the smallest margin that can be called a small but practically irrelevant difference when declared in advance; do not describe any margin as pre-registered",
+  "tost_method": "two one-sided tests on the paired difference of pooled R^2 using the Nadeau-Bengio corrected standard error of the per-fold contributions (same SE as the corrected resampled t-test), df = 49",
+  "ci_method": "95% interval: normal-t interval with the corrected SE; cluster-bootstrap interval resamples whole assembly constituencies (28 clusters, 2000 draws) with predictions held fixed",
+  "comparisons": [
+   {
+    "comparator": "growth_ols",
+    "label": "OLS on population growth only",
+    "r2_ridge": 0.340795,
+    "r2_comparator": 0.274626,
+    "delta_r2_ridge_minus_comparator": 0.066169,
+    "delta_ci95_corrected_t_lo": -0.042799,
+    "delta_ci95_corrected_t_hi": 0.175137,
+    "delta_ci95_cluster_lo": -0.037589,
+    "delta_ci95_cluster_hi": 0.16271,
+    "p_corrected": 0.228201,
+    "n_folds": 50,
+    "tost_p_margin_0.02": 0.800666,
+    "equivalent_at_0.02": false,
+    "tost_p_margin_0.05": 0.616587,
+    "equivalent_at_0.05": false,
+    "tost_p_margin_0.10": 0.26779,
+    "equivalent_at_0.10": false
+   },
+   {
+    "comparator": "et",
+    "label": "Extra trees",
+    "r2_ridge": 0.340795,
+    "r2_comparator": 0.354346,
+    "delta_r2_ridge_minus_comparator": -0.013551,
+    "delta_ci95_corrected_t_lo": -0.056303,
+    "delta_ci95_corrected_t_hi": 0.029202,
+    "delta_ci95_cluster_lo": -0.050352,
+    "delta_ci95_cluster_hi": 0.022476,
+    "p_corrected": 0.52713,
+    "n_folds": 50,
+    "tost_p_margin_0.02": 0.381527,
+    "equivalent_at_0.02": false,
+    "tost_p_margin_0.05": 0.046489,
+    "equivalent_at_0.05": true,
+    "tost_p_margin_0.10": 8.7e-05,
+    "equivalent_at_0.10": true
+   },
+   {
+    "comparator": "rf",
+    "label": "Random forest",
+    "r2_ridge": 0.340795,
+    "r2_comparator": 0.350542,
+    "delta_r2_ridge_minus_comparator": -0.009747,
+    "delta_ci95_corrected_t_lo": -0.056643,
+    "delta_ci95_corrected_t_hi": 0.03715,
+    "delta_ci95_cluster_lo": -0.044795,
+    "delta_ci95_cluster_hi": 0.023447,
+    "p_corrected": 0.678025,
+    "n_folds": 50,
+    "tost_p_margin_0.02": 0.331159,
+    "equivalent_at_0.02": false,
+    "tost_p_margin_0.05": 0.045422,
+    "equivalent_at_0.05": true,
+    "tost_p_margin_0.10": 0.000162,
+    "equivalent_at_0.10": true
+   },
+   {
+    "comparator": "avg",
+    "label": "Average of ridge and extra trees",
+    "r2_ridge": 0.340795,
+    "r2_comparator": 0.353488,
+    "delta_r2_ridge_minus_comparator": -0.012693,
+    "delta_ci95_corrected_t_lo": -0.039825,
+    "delta_ci95_corrected_t_hi": 0.014438,
+    "delta_ci95_cluster_lo": -0.036593,
+    "delta_ci95_cluster_hi": 0.011289,
+    "p_corrected": 0.351748,
+    "n_folds": 50,
+    "tost_p_margin_0.02": 0.295409,
+    "equivalent_at_0.02": false,
+    "tost_p_margin_0.05": 0.004019,
+    "equivalent_at_0.05": true,
+    "tost_p_margin_0.10": 0.0,
+    "equivalent_at_0.10": true
+   },
+   {
+    "comparator": "pls",
+    "label": "Partial least squares",
+    "r2_ridge": 0.340795,
+    "r2_comparator": 0.347141,
+    "delta_r2_ridge_minus_comparator": -0.006346,
+    "delta_ci95_corrected_t_lo": -0.063905,
+    "delta_ci95_corrected_t_hi": 0.051214,
+    "delta_ci95_cluster_lo": -0.044931,
+    "delta_ci95_cluster_hi": 0.047284,
+    "p_corrected": 0.825588,
+    "n_folds": 50,
+    "tost_p_margin_0.02": 0.317842,
+    "equivalent_at_0.02": false,
+    "tost_p_margin_0.05": 0.066956,
+    "equivalent_at_0.05": false,
+    "tost_p_margin_0.10": 0.000987,
+    "equivalent_at_0.10": true
+   },
+   {
+    "comparator": "stack",
+    "label": "Stacked ensemble (ridge, extra trees, PLS)",
+    "r2_ridge": 0.340795,
+    "r2_comparator": 0.347888,
+    "delta_r2_ridge_minus_comparator": -0.007093,
+    "delta_ci95_corrected_t_lo": -0.050318,
+    "delta_ci95_corrected_t_hi": 0.036131,
+    "delta_ci95_cluster_lo": -0.037848,
+    "delta_ci95_cluster_hi": 0.027787,
+    "p_corrected": 0.742978,
+    "n_folds": 50,
+    "tost_p_margin_0.02": 0.275615,
+    "equivalent_at_0.02": false,
+    "tost_p_margin_0.05": 0.02582,
+    "equivalent_at_0.05": true,
+    "tost_p_margin_0.10": 3.8e-05,
+    "equivalent_at_0.10": true
+   }
+  ]
+ },
+ "A6_within_group_ci": {
+  "definition": "per repeat R^2 = 1 - SSE / SS around the group's own observed mean (raw out-of-fold predictions); Spearman within the group; averaged over the 10 repeats; 2000 bootstrap resamples",
+  "ward_bootstrap": "resamples wards within the group with replacement",
+  "cluster_bootstrap": "resamples assembly constituencies that have wards in the group, whole clusters",
+  "groups": [
+   {
+    "group": "core",
+    "n": 132,
+    "r2_around_group_mean": -0.113105,
+    "r2_ward_boot_lo": -0.325888,
+    "r2_ward_boot_hi": 0.027595,
+    "r2_cluster_boot_lo": -0.314919,
+    "r2_cluster_boot_hi": 0.028342,
+    "spearman": 0.03811,
+    "spearman_ward_boot_lo": -0.151781,
+    "spearman_ward_boot_hi": 0.210399,
+    "spearman_cluster_boot_lo": -0.149327,
+    "spearman_cluster_boot_hi": 0.215339
+   },
+   {
+    "group": "outer",
+    "n": 66,
+    "r2_around_group_mean": 0.260818,
+    "r2_ward_boot_lo": 0.079744,
+    "r2_ward_boot_hi": 0.371422,
+    "r2_cluster_boot_lo": -0.009415,
+    "r2_cluster_boot_hi": 0.417492,
+    "spearman": 0.560952,
+    "spearman_ward_boot_lo": 0.373133,
+    "spearman_ward_boot_hi": 0.704734,
+    "spearman_cluster_boot_lo": 0.321875,
+    "spearman_cluster_boot_hi": 0.730809
+   }
+  ]
+ },
+ "A7_spatial_residuals": {
+  "weights": {
+   "type": "queen contiguity, row-standardised",
+   "n_wards": 198,
+   "n_links_directed": 1164,
+   "neighbours_min": 3,
+   "neighbours_max": 11,
+   "neighbours_mean": 5.878788,
+   "rows_sum_to_one": true
+  },
+  "morans_i": [
+   {
+    "variable": "out_of_fold_residual",
+    "moran_i": 0.044387,
+    "p_perm_two_sided": 0.314,
+    "n_perm": 999,
+    "mean_perm": -0.004518,
+    "sd_perm": 0.04243,
+    "mean": -0.002758,
+    "sd": 0.578617
+   },
+   {
+    "variable": "target_wqs_2013",
+    "moran_i": 0.338001,
+    "p_perm_two_sided": 0.001,
+    "n_perm": 999,
+    "mean_perm": -0.005282,
+    "sd_perm": 0.042124,
+    "mean": 4.354949,
+    "sd": 0.71582
+   },
+   {
+    "variable": "prediction_pred_oof",
+    "moran_i": 0.700653,
+    "p_perm_two_sided": 0.001,
+    "n_perm": 999,
+    "mean_perm": -0.00334,
+    "sd_perm": 0.041365,
+    "mean": 4.357708,
+    "sd": 0.389041
+   }
+  ],
+  "moran_method": "row-standardised queen contiguity; I = z'Wz / z'z with z = x - mean; two-sided permutation p over 999 permutations of the values",
+  "lisa": {
+   "definition": "local Moran I_i = z_i * sum_j w_ij z_j; cluster type from the signs of z_i and its spatial lag; p from 999 conditional permutations of each ward's neighbour values (two-sided); 0.05 level",
+   "counts_p_lt_0.05": {
+    "HH": 5,
+    "LL": 8,
+    "HL": 5,
+    "LH": 2
+   },
+   "total_significant_p_lt_0.05": 20,
+   "counts_q_bh_lt_0.05": {
+    "HH": 5,
+    "LL": 8,
+    "HL": 5,
+    "LH": 2
+   },
+   "total_significant_q_bh_lt_0.05": 20,
+   "all_type_counts": {
+    "HH": 60,
+    "LL": 54,
+    "HL": 41,
+    "LH": 43
+   },
+   "hh_wards": [
+    43,
+    51,
+    74,
+    109,
+    131
+   ],
+   "ll_wards": [
+    7,
+    29,
+    40,
+    124,
+    142,
+    160,
+    175,
+    186
+   ]
+  },
+  "residual_definition": "wqs_2013 - pred_oof from results/ward_table.csv (repeat-averaged out-of-fold ridge prediction)"
+ },
+ "A8_leakage": {
+  "effect_sizes_holdout": [
+   {
+    "model": "et_draft",
+    "comparison": "earlier_design minus none",
+    "n_seeds": 100,
+    "mean_diff_r2": 0.404256,
+    "median_diff_r2": 0.376084,
+    "q25": 0.293403,
+    "q75": 0.512651,
+    "frac_seeds_positive": 1.0,
+    "wilcoxon_p_reported": "< 1e-15",
+    "wilcoxon_p_numeric": 0.0
+   },
+   {
+    "model": "et_draft",
+    "comparison": "in_fold minus none",
+    "n_seeds": 100,
+    "mean_diff_r2": 0.009848,
+    "median_diff_r2": 0.009006,
+    "q25": -0.013062,
+    "q75": 0.033474,
+    "frac_seeds_positive": 0.57,
+    "wilcoxon_p_reported": "0.00953",
+    "wilcoxon_p_numeric": 0.009528
+   },
+   {
+    "model": "et_draft",
+    "comparison": "earlier_design minus in_fold",
+    "n_seeds": 100,
+    "mean_diff_r2": 0.394408,
+    "median_diff_r2": 0.370923,
+    "q25": 0.284676,
+    "q75": 0.492311,
+    "frac_seeds_positive": 1.0,
+    "wilcoxon_p_reported": "< 1e-15",
+    "wilcoxon_p_numeric": 0.0
+   },
+   {
+    "model": "ridge",
+    "comparison": "earlier_design minus none",
+    "n_seeds": 100,
+    "mean_diff_r2": 0.040317,
+    "median_diff_r2": 0.071894,
+    "q25": 0.013114,
+    "q75": 0.112369,
+    "frac_seeds_positive": 0.78,
+    "wilcoxon_p_reported": "1.8e-05",
+    "wilcoxon_p_numeric": 1.8e-05
+   },
+   {
+    "model": "ridge",
+    "comparison": "in_fold minus none",
+    "n_seeds": 100,
+    "mean_diff_r2": -1.078515,
+    "median_diff_r2": -0.848219,
+    "q25": -1.484512,
+    "q75": -0.54752,
+    "frac_seeds_positive": 0.0,
+    "wilcoxon_p_reported": "< 1e-15",
+    "wilcoxon_p_numeric": 0.0
+   },
+   {
+    "model": "ridge",
+    "comparison": "earlier_design minus in_fold",
+    "n_seeds": 100,
+    "mean_diff_r2": 1.118832,
+    "median_diff_r2": 0.900116,
+    "q25": 0.567663,
+    "q75": 1.482444,
+    "frac_seeds_positive": 1.0,
+    "wilcoxon_p_reported": "< 1e-15",
+    "wilcoxon_p_numeric": 0.0
+   }
+  ],
+  "condition_distributions_100_seeds": [
+   {
+    "model": "et_draft",
+    "condition": "earlier_design",
+    "n_seeds": 100,
+    "mean_test_r2": 0.677873,
+    "sd_test_r2": 0.100103,
+    "median_test_r2": 0.687288,
+    "q25": 0.617316,
+    "q75": 0.739109,
+    "p05": 0.508999,
+    "p95": 0.822612,
+    "json_median": 0.687288
+   },
+   {
+    "model": "et_draft",
+    "condition": "in_fold",
+    "n_seeds": 100,
+    "mean_test_r2": 0.283465,
+    "sd_test_r2": 0.168601,
+    "median_test_r2": 0.301858,
+    "q25": 0.175467,
+    "q75": 0.413821,
+    "p05": 0.036656,
+    "p95": 0.506916,
+    "json_median": 0.301858
+   },
+   {
+    "model": "et_draft",
+    "condition": "none",
+    "n_seeds": 100,
+    "mean_test_r2": 0.273617,
+    "sd_test_r2": 0.177444,
+    "median_test_r2": 0.292595,
+    "q25": 0.158262,
+    "q75": 0.408997,
+    "p05": 0.02661,
+    "p95": 0.501129,
+    "json_median": 0.292595
+   },
+   {
+    "model": "ridge",
+    "condition": "earlier_design",
+    "n_seeds": 100,
+    "mean_test_r2": 0.351581,
+    "sd_test_r2": 0.191092,
+    "median_test_r2": 0.392117,
+    "q25": 0.285889,
+    "q75": 0.461955,
+    "p05": -0.01564,
+    "p95": 0.582669,
+    "json_median": 0.392117
+   },
+   {
+    "model": "ridge",
+    "condition": "in_fold",
+    "n_seeds": 100,
+    "mean_test_r2": -0.76725,
+    "sd_test_r2": 0.713642,
+    "median_test_r2": -0.560772,
+    "q25": -1.195134,
+    "q75": -0.245368,
+    "p05": -2.160748,
+    "p95": 0.154521,
+    "json_median": -0.560772
+   },
+   {
+    "model": "ridge",
+    "condition": "none",
+    "n_seeds": 100,
+    "mean_test_r2": 0.311264,
+    "sd_test_r2": 0.141427,
+    "median_test_r2": 0.32685,
+    "q25": 0.257027,
+    "q75": 0.396798,
+    "p05": 0.09742,
+    "p95": 0.504912,
+    "json_median": 0.32685
+   }
+  ],
+  "seed_overlap": {
+   "statement": "each of the 100 hold-outs holds out 33 of the 198 wards with a different shuffle seed; the held-out sets overlap heavily, so the 100 scores are not independent and the Wilcoxon p-values below the 1e-15 floor must be read as descriptive only",
+   "n_wards": 198,
+   "n_held_out_per_seed": 33,
+   "n_seeds": 100,
+   "expected_ward_appearances_among_100_holdouts_each": 16.666667,
+   "p_reported_as": "values below 1e-15 are reported as '< 1e-15'"
+  },
+  "best_of_twelve": {
+   "design": "each of the 50 folds of the 10 x 5 repeated CV is treated as one single reported train/test split (~158 train / ~40 test wards); the best of 12 models on that split is the number one would report after choosing the model on that split",
+   "definition": "optimism = best fold R^2 on the split minus (a) the winner's own repeated-CV value (mean fold R^2 over all 50 folds; and pooled repeated-CV R^2) and (b) the winner's R^2 on the disjoint remainder of the same repeat (the other ~158 wards, each predicted out-of-fold in the other four folds of the repeat)",
+   "n_splits": 50,
+   "best_r2_on_split": {
+    "mean": 0.391326,
+    "sd": 0.092435,
+    "median": 0.393734,
+    "q25": 0.357005,
+    "q75": 0.460723,
+    "min": 0.126601,
+    "max": 0.548229,
+    "frac_positive": 1.0
+   },
+   "winner_r2_disjoint_remainder": {
+    "mean": 0.323561,
+    "sd": 0.044071,
+    "median": 0.328341,
+    "q25": 0.297257,
+    "q75": 0.356151,
+    "min": 0.231995,
+    "max": 0.405987,
+    "frac_positive": 1.0
+   },
+   "optimism_vs_winner_mean_fold_r2": {
+    "mean": 0.072294,
+    "sd": 0.098271,
+    "median": 0.069334,
+    "q25": 0.031153,
+    "q75": 0.144136,
+    "min": -0.212267,
+    "max": 0.220647,
+    "frac_positive": 0.82
+   },
+   "optimism_vs_winner_pooled_cv_r2": {
+    "mean": 0.056836,
+    "sd": 0.097629,
+    "median": 0.052619,
+    "q25": 0.015977,
+    "q75": 0.12814,
+    "min": -0.223941,
+    "max": 0.201089,
+    "frac_positive": 0.82
+   },
+   "best_minus_remainder": {
+    "mean": 0.067765,
+    "sd": 0.119709,
+    "median": 0.074027,
+    "q25": 0.008867,
+    "q75": 0.147298,
+    "min": -0.279387,
+    "max": 0.25459,
+    "frac_positive": 0.78
+   },
+   "remainder_minus_winner_mean_fold": {
+    "mean": 0.004529,
+    "sd": 0.028952,
+    "median": 0.002591,
+    "q25": -0.014505,
+    "q75": 0.025198,
+    "min": -0.061996,
+    "max": 0.06712,
+    "frac_positive": 0.52
+   },
+   "winner_counts": {
+    "avg": 1,
+    "core_outer": 1,
+    "enet": 2,
+    "et": 8,
+    "gbr": 2,
+    "growth_ols": 7,
+    "lasso": 2,
+    "pls": 13,
+    "rf": 5,
+    "ridge": 1,
+    "stack": 8
+   },
+   "best_minus_final_model_same_split": {
+    "mean": 0.065213,
+    "sd": 0.045421,
+    "median": 0.062805,
+    "q25": 0.036125,
+    "q75": 0.081167,
+    "min": 0.0,
+    "max": 0.235575,
+    "frac_positive": 0.98
+   },
+   "mean_fold_r2_by_model": {
+    "null": -0.02424,
+    "growth_ols": 0.25923,
+    "core_outer": 0.257099,
+    "ridge": 0.326113,
+    "lasso": 0.302226,
+    "enet": 0.32541,
+    "pls": 0.327582,
+    "rf": 0.338868,
+    "et": 0.342104,
+    "gbr": 0.307799,
+    "stack": 0.331692,
+    "avg": 0.339618
+   },
+   "pooled_cv_r2_by_model": {
+    "null": -0.00846,
+    "growth_ols": 0.274626,
+    "core_outer": 0.268975,
+    "ridge": 0.340795,
+    "lasso": 0.315737,
+    "enet": 0.339483,
+    "pls": 0.347141,
+    "rf": 0.350542,
+    "et": 0.354346,
+    "gbr": 0.322505,
+    "stack": 0.347888,
+    "avg": 0.353488
+   }
+  },
+  "validation_split_leak": {
+   "et_draft": {
+    "earlier_design": {
+     "median_n_val": 75.0,
+     "median_n_val_related": 60.5,
+     "median_n_val_clean_real": 12.0,
+     "median_val_r2_all": 0.691437,
+     "median_val_r2_related": 0.804303,
+     "median_val_r2_clean_real": 0.278402,
+     "median_test_r2": 0.687288
+    },
+    "in_fold": {
+     "median_n_val": 33.0,
+     "median_n_val_related": 0.0,
+     "median_n_val_clean_real": 33.0,
+     "median_val_r2_all": 0.322768,
+     "median_val_r2_related": null,
+     "median_val_r2_clean_real": 0.322768,
+     "median_test_r2": 0.301858
+    },
+    "none": {
+     "median_n_val": 33.0,
+     "median_n_val_related": 0.0,
+     "median_n_val_clean_real": 33.0,
+     "median_val_r2_all": 0.292725,
+     "median_val_r2_related": null,
+     "median_val_r2_clean_real": 0.292725,
+     "median_test_r2": 0.292595
+    },
+    "seed42_earlier_design": {
+     "n_val": 75,
+     "n_val_related": 62,
+     "n_val_clean_real": 12,
+     "val_r2_all": 0.743299,
+     "val_r2_related": 0.839073,
+     "val_r2_clean_real": 0.193833
+    }
+   },
+   "ridge": {
+    "earlier_design": {
+     "median_n_val": 75.0,
+     "median_n_val_related": 60.5,
+     "median_n_val_clean_real": 12.0,
+     "median_val_r2_all": 0.322034,
+     "median_val_r2_related": 0.429815,
+     "median_val_r2_clean_real": 0.023201,
+     "median_test_r2": 0.392117
+    },
+    "in_fold": {
+     "median_n_val": 33.0,
+     "median_n_val_related": 0.0,
+     "median_n_val_clean_real": 33.0,
+     "median_val_r2_all": -0.664058,
+     "median_val_r2_related": null,
+     "median_val_r2_clean_real": -0.664058,
+     "median_test_r2": -0.560772
+    },
+    "none": {
+     "median_n_val": 33.0,
+     "median_n_val_related": 0.0,
+     "median_n_val_clean_real": 33.0,
+     "median_val_r2_all": 0.331589,
+     "median_val_r2_related": null,
+     "median_val_r2_clean_real": 0.331589,
+     "median_test_r2": 0.32685
+    },
+    "seed42_earlier_design": {
+     "n_val": 75,
+     "n_val_related": 62,
+     "n_val_clean_real": 12,
+     "val_r2_all": 0.40899,
+     "val_r2_related": 0.450654,
+     "val_r2_clean_real": 0.138341
+    }
+   }
+  }
+ },
+ "B1_core_outer": {
+  "ridge_plus_outer_dummy": {
+   "r2": 0.342415,
+   "rmse": 0.578965,
+   "spearman": 0.490695,
+   "comparison_vs_105_feature_ridge": {
+    "delta_r2": 0.00162,
+    "share_repeats_better": 0.8,
+    "ci95_corrected_t": [
+     -0.004415,
+     0.007654
+    ],
+    "ci95_cluster_bootstrap": [
+     -0.001653,
+     0.00491
+    ],
+    "se_corrected": 0.003003,
+    "t_corrected": 0.539355,
+    "p_corrected": 0.592084,
+    "n_folds": 50,
+    "n_test_per_fold": 39.6,
+    "n_train_per_fold": 158.4,
+    "n_clusters": 28,
+    "tost": {
+     "0.02": {
+      "p_tost": 0.0,
+      "equivalent_5pct": true
+     },
+     "0.05": {
+      "p_tost": 0.0,
+      "equivalent_5pct": true
+     },
+     "0.10": {
+      "p_tost": 0.0,
+      "equivalent_5pct": true
+     }
+    }
+   },
+   "delta_definition": "delta R^2 = R^2(ridge + outer_zone dummy) - R^2(ridge, 105 features)"
+  },
+  "separate_models": {
+   "design": "ridge on the same 105 features, fitted and evaluated by repeated 5-fold x 10 CV (seed 2026) within core wards only (n=132) and within outer wards only (n=66)",
+   "groups": [
+    {
+     "group": "core",
+     "n": 132,
+     "r2": -0.029818,
+     "r2_sd": 0.017161,
+     "r2_ci95_lo": -0.084969,
+     "r2_ci95_hi": -0.00572,
+     "rmse": 0.521012,
+     "mae": 0.396351,
+     "spearman": -0.062267,
+     "spearman_sd": 0.061643
+    },
+    {
+     "group": "outer",
+     "n": 66,
+     "r2": 0.23107,
+     "r2_sd": 0.058851,
+     "r2_ci95_lo": -0.009753,
+     "r2_ci95_hi": 0.37935,
+     "rmse": 0.661621,
+     "mae": 0.509657,
+     "spearman": 0.507779,
+     "spearman_sd": 0.047377
+    }
+   ]
+  }
+ },
+ "B2_spatial": {
+  "neighbour_features": {
+   "design": "ridge on the 105 features plus their row-standardised queen-contiguity neighbour averages (105 extra columns, 210 total); same folds",
+   "r2": 0.361546,
+   "r2_sd": 0.017792,
+   "r2_ci95": [
+    0.241265,
+    0.453491
+   ],
+   "rmse": 0.570468,
+   "spearman": 0.52413,
+   "comparison_vs_ridge": {
+    "delta_r2": 0.020751,
+    "share_repeats_better": 1.0,
+    "ci95_corrected_t": [
+     -0.030358,
+     0.071859
+    ],
+    "ci95_cluster_bootstrap": [
+     -0.01297,
+     0.064096
+    ],
+    "se_corrected": 0.025432,
+    "t_corrected": 0.815913,
+    "p_corrected": 0.418498,
+    "n_folds": 50,
+    "n_test_per_fold": 39.6,
+    "n_train_per_fold": 158.4,
+    "n_clusters": 28,
+    "tost": {
+     "0.02": {
+      "p_tost": 0.511712,
+      "equivalent_5pct": false
+     },
+     "0.05": {
+      "p_tost": 0.127844,
+      "equivalent_5pct": false
+     },
+     "0.10": {
+      "p_tost": 0.001531,
+      "equivalent_5pct": true
+     }
+    }
+   },
+   "delta_definition": "delta R^2 = R^2(ridge + neighbour features) - R^2(ridge, 105 features)"
+  },
+  "spatial_lag_or_error_model": {
+   "done": false,
+   "reason": "no spatial econometrics package is installed in the pinned environment (libpysal, esda, spreg and geopandas are absent); adding a dependency was out of scope. The neighbour-feature ridge above is a reduced-form spatial comparator; a spatial lag or error model remains open."
+  },
+  "leave_constituency_out": {
+   "r2": 0.32982,
+   "r2_sd": null,
+   "r2_ci95": [
+    0.214484,
+    0.417688
+   ],
+   "rmse": 0.584521,
+   "mae": 0.453339,
+   "spearman": 0.490357,
+   "spearman_sd": null,
+   "n_folds": 28,
+   "n_constituencies": 28,
+   "lozo_ridge_r2": 0.333398,
+   "lozo_ridge_ci95": [
+    0.211936,
+    0.421753
+   ],
+   "lozo_rmse": 0.582958,
+   "lozo_spearman": 0.500738,
+   "note": "leave-one-constituency-out has 28 folds (one per assembly constituency); LOZO has 8 folds (one per BBMP zone)"
+  }
+ },
+ "B3_post_2013": {
+  "rule": "features whose dictionary source is 'BBMP inventory' (undated, after 2013) or 'BBMP SWM 2019' (1 January 2019); includes Census-based rates whose numerator or denominator uses those inventories (e.g. log_density uses ward area)",
+  "n_post_2013_features": 22,
+  "features": [
+   {
+    "feature": "log_density",
+    "label": "Population density, 2011 (natural log)",
+    "source": "Census 2011 PCA + BBMP inventory",
+    "period": "undated inventory (after 2013); 2011 population",
+    "domain": "Demographics",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "log_area",
+    "label": "Ward area (natural log)",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "road_density",
+    "label": "Road length per km\u00b2 of ward area",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "lights_per_km",
+    "label": "Streetlights per road-km",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "lights_per_1k",
+    "label": "Streetlights per 1,000 residents",
+    "source": "BBMP inventory + Census 2011 PCA",
+    "period": "undated inventory (after 2013); 2011 population",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "parks_per_1k",
+    "label": "Parks per 1,000 residents",
+    "source": "BBMP inventory + Census 2011 PCA",
+    "period": "undated inventory (after 2013); 2011 population",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "park_m2_per_cap",
+    "label": "Park area per resident",
+    "source": "BBMP inventory + Census 2011 PCA",
+    "period": "undated inventory (after 2013); 2011 population",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "lakes_per_km2",
+    "label": "Lakes per km\u00b2",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "lake_share_area",
+    "label": "Lake area as a share of ward area",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "playgrounds_per_1k",
+    "label": "Playgrounds per 1,000 residents",
+    "source": "BBMP inventory + Census 2011 PCA",
+    "period": "undated inventory (after 2013); 2011 population",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "pg_m2_per_cap",
+    "label": "Playground area per resident",
+    "source": "BBMP inventory + Census 2011 PCA",
+    "period": "undated inventory (after 2013); 2011 population",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "schools_per_1k",
+    "label": "Government schools per 1,000 residents",
+    "source": "BBMP inventory + Census 2011 PCA",
+    "period": "undated inventory (after 2013); 2011 population",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "police_stations",
+    "label": "Police stations in the ward",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "fire_station",
+    "label": "Fire station in the ward",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "bmtc_ttmc",
+    "label": "BMTC traffic and transit management centre in the ward",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "busstops_per_km2",
+    "label": "Bus stops per km\u00b2",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "log_busroutes",
+    "label": "Bus routes serving the ward (log of 1 + routes)",
+    "source": "BBMP inventory",
+    "period": "undated inventory (after 2013)",
+    "domain": "Public infrastructure",
+    "reason": "undated BBMP inventory, after 2013"
+   },
+   {
+    "feature": "waste_kg_cap",
+    "label": "Waste generated per resident",
+    "source": "BBMP SWM 2019 + Census 2011 PCA",
+    "period": "1 January 2019; 2011 population",
+    "domain": "Solid waste",
+    "reason": "solid-waste table dated 1 January 2019"
+   },
+   {
+    "feature": "sweep_kg_cap",
+    "label": "Street-sweeping waste per resident",
+    "source": "BBMP SWM 2019 + Census 2011 PCA",
+    "period": "1 January 2019; 2011 population",
+    "domain": "Solid waste",
+    "reason": "solid-waste table dated 1 January 2019"
+   },
+   {
+    "feature": "commwaste_kg_cap",
+    "label": "Commercial waste per resident",
+    "source": "BBMP SWM 2019 + Census 2011 PCA",
+    "period": "1 January 2019; 2011 population",
+    "domain": "Solid waste",
+    "reason": "solid-waste table dated 1 January 2019"
+   },
+   {
+    "feature": "vehicles_per_10k",
+    "label": "Waste collection vehicles per 10,000 residents",
+    "source": "BBMP SWM 2019 + Census 2011 PCA",
+    "period": "1 January 2019; 2011 population",
+    "domain": "Solid waste",
+    "reason": "solid-waste table dated 1 January 2019"
+   },
+   {
+    "feature": "vehicles_per_tonne",
+    "label": "Waste collection vehicles per tonne of daily waste",
+    "source": "BBMP SWM 2019",
+    "period": "1 January 2019",
+    "domain": "Solid waste",
+    "reason": "solid-waste table dated 1 January 2019"
+   }
+  ],
+  "n_remaining_features": 83,
+  "census_only_ridge": {
+   "r2": 0.348387,
+   "r2_sd": 0.013158,
+   "r2_ci95": [
+    0.229815,
+    0.437309
+   ],
+   "rmse": 0.57634,
+   "spearman": 0.491244
+  },
+  "comparison_vs_full_ridge": {
+   "delta_r2": 0.007592,
+   "share_repeats_better": 0.9,
+   "ci95_corrected_t": [
+    -0.009628,
+    0.024812
+   ],
+   "ci95_cluster_bootstrap": [
+    -0.006362,
+    0.019439
+   ],
+   "se_corrected": 0.008569,
+   "t_corrected": 0.885956,
+   "p_corrected": 0.379969,
+   "n_folds": 50,
+   "n_test_per_fold": 39.6,
+   "n_train_per_fold": 158.4,
+   "n_clusters": 28,
+   "tost": {
+    "0.02": {
+     "p_tost": 0.076992,
+     "equivalent_5pct": false
+    },
+    "0.05": {
+     "p_tost": 5e-06,
+     "equivalent_5pct": true
+    },
+    "0.10": {
+     "p_tost": 0.0,
+     "equivalent_5pct": true
+    }
+   }
+  },
+  "delta_definition": "delta R^2 = R^2(ridge without post-2013 features) - R^2(ridge, all 105 features)"
+ },
+ "B4_baseline_selection": {
+  "how_growth_ols_was_chosen": "growth_ols is ColumnOLS('log_pop_growth'): OLS on one named column, log population growth 2001-2011. It is pre-declared in src/wardq/models.py (MODEL_NAMES and BASELINES) together with the null and core/outer baselines; the code and docs describe no search over candidate variables on the 198 wards.",
+  "was_log_pop_growth_the_best_single_predictor_on_all_198_wards": false,
+  "single_feature_ranking_all_wards": {
+   "top5": [
+    {
+     "feature": "drain_closed",
+     "pearson_r": 0.599141,
+     "r2_single_feature_all_wards": 0.35897
+    },
+    {
+     "feature": "water_tap_treated",
+     "pearson_r": 0.586289,
+     "r2_single_feature_all_wards": 0.343735
+    },
+    {
+     "feature": "lat_flush_sewer",
+     "pearson_r": 0.58595,
+     "r2_single_feature_all_wards": 0.343337
+    },
+    {
+     "feature": "drain_open",
+     "pearson_r": -0.581115,
+     "r2_single_feature_all_wards": 0.337695
+    },
+    {
+     "feature": "lat_pit_slab",
+     "pearson_r": -0.567892,
+     "r2_single_feature_all_wards": 0.322501
+    }
+   ],
+   "log_pop_growth": {
+    "feature": "log_pop_growth",
+    "pearson_r": -0.538083,
+    "r2_single_feature_all_wards": 0.289533,
+    "rank_among_105_single_feature_models": 8
+   },
+   "note": "R^2 of a one-feature OLS with intercept on all 198 wards equals the squared Pearson correlation; this ranking is in-sample and only shows whether growth was the strongest univariate choice"
+  },
+  "in_fold_selection": {
+   "design": "inside each of the 50 training folds, pick the single feature with the largest |Pearson r| with the training target only, fit OLS on it, predict the test wards",
+   "corrected_baseline_r2": 0.292936,
+   "r2_sd": 0.033609,
+   "r2_ci95": [
+    0.135337,
+    0.40357
+   ],
+   "rmse": 0.600244,
+   "spearman": 0.452887,
+   "n_folds_log_pop_growth_selected": 0,
+   "n_folds": 50,
+   "top_selected_features": {
+    "drain_closed": 36,
+    "water_tap_treated": 11,
+    "lat_pit_slab": 2,
+    "water_within_premises": 1
+   },
+   "fixed_growth_ols_r2": 0.274626
+  }
+ },
+ "B5_abstention_sensitivity": {
+  "rule": "service domain is a material deficit when its signed out-of-fold contribution sum is <= -tau in >= k_min of the 10 CV repeats; shipped rule is tau=0.10, k_min=8 (stability 0.80)",
+  "recomputed_shipped_material_flags_match_shipped_file": true,
+  "n_wards": 198,
+  "rows": [
+   {
+    "flagged_wards": 66,
+    "abstain_wards": 132,
+    "total_ward_domain_flags": 111,
+    "mean_material_domains_per_ward": 0.560606,
+    "water_flags": 58,
+    "sanitation_flags": 48,
+    "tau": 0.05,
+    "k_min_of_10": 5,
+    "stability": 0.5,
+    "ward_flag_status_changed_vs_base": 14,
+    "ward_domain_cells_changed_vs_base": 33,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 66,
+    "abstain_wards": 132,
+    "total_ward_domain_flags": 111,
+    "mean_material_domains_per_ward": 0.560606,
+    "water_flags": 58,
+    "sanitation_flags": 48,
+    "tau": 0.05,
+    "k_min_of_10": 6,
+    "stability": 0.6,
+    "ward_flag_status_changed_vs_base": 14,
+    "ward_domain_cells_changed_vs_base": 33,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 66,
+    "abstain_wards": 132,
+    "total_ward_domain_flags": 110,
+    "mean_material_domains_per_ward": 0.555556,
+    "water_flags": 57,
+    "sanitation_flags": 48,
+    "tau": 0.05,
+    "k_min_of_10": 7,
+    "stability": 0.7,
+    "ward_flag_status_changed_vs_base": 14,
+    "ward_domain_cells_changed_vs_base": 32,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 65,
+    "abstain_wards": 133,
+    "total_ward_domain_flags": 108,
+    "mean_material_domains_per_ward": 0.545455,
+    "water_flags": 56,
+    "sanitation_flags": 48,
+    "tau": 0.05,
+    "k_min_of_10": 8,
+    "stability": 0.8,
+    "ward_flag_status_changed_vs_base": 13,
+    "ward_domain_cells_changed_vs_base": 30,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 62,
+    "abstain_wards": 136,
+    "total_ward_domain_flags": 104,
+    "mean_material_domains_per_ward": 0.525253,
+    "water_flags": 55,
+    "sanitation_flags": 47,
+    "tau": 0.05,
+    "k_min_of_10": 9,
+    "stability": 0.9,
+    "ward_flag_status_changed_vs_base": 10,
+    "ward_domain_cells_changed_vs_base": 26,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 60,
+    "abstain_wards": 138,
+    "total_ward_domain_flags": 101,
+    "mean_material_domains_per_ward": 0.510101,
+    "water_flags": 53,
+    "sanitation_flags": 46,
+    "tau": 0.05,
+    "k_min_of_10": 10,
+    "stability": 1.0,
+    "ward_flag_status_changed_vs_base": 8,
+    "ward_domain_cells_changed_vs_base": 23,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 53,
+    "abstain_wards": 145,
+    "total_ward_domain_flags": 85,
+    "mean_material_domains_per_ward": 0.429293,
+    "water_flags": 43,
+    "sanitation_flags": 40,
+    "tau": 0.1,
+    "k_min_of_10": 5,
+    "stability": 0.5,
+    "ward_flag_status_changed_vs_base": 1,
+    "ward_domain_cells_changed_vs_base": 7,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 52,
+    "abstain_wards": 146,
+    "total_ward_domain_flags": 82,
+    "mean_material_domains_per_ward": 0.414141,
+    "water_flags": 42,
+    "sanitation_flags": 39,
+    "tau": 0.1,
+    "k_min_of_10": 6,
+    "stability": 0.6,
+    "ward_flag_status_changed_vs_base": 0,
+    "ward_domain_cells_changed_vs_base": 4,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 52,
+    "abstain_wards": 146,
+    "total_ward_domain_flags": 81,
+    "mean_material_domains_per_ward": 0.409091,
+    "water_flags": 42,
+    "sanitation_flags": 38,
+    "tau": 0.1,
+    "k_min_of_10": 7,
+    "stability": 0.7,
+    "ward_flag_status_changed_vs_base": 0,
+    "ward_domain_cells_changed_vs_base": 3,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 52,
+    "abstain_wards": 146,
+    "total_ward_domain_flags": 78,
+    "mean_material_domains_per_ward": 0.393939,
+    "water_flags": 39,
+    "sanitation_flags": 38,
+    "tau": 0.1,
+    "k_min_of_10": 8,
+    "stability": 0.8,
+    "ward_flag_status_changed_vs_base": 0,
+    "ward_domain_cells_changed_vs_base": 0,
+    "is_shipped_rule": true
+   },
+   {
+    "flagged_wards": 50,
+    "abstain_wards": 148,
+    "total_ward_domain_flags": 75,
+    "mean_material_domains_per_ward": 0.378788,
+    "water_flags": 36,
+    "sanitation_flags": 38,
+    "tau": 0.1,
+    "k_min_of_10": 9,
+    "stability": 0.9,
+    "ward_flag_status_changed_vs_base": 2,
+    "ward_domain_cells_changed_vs_base": 3,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 48,
+    "abstain_wards": 150,
+    "total_ward_domain_flags": 72,
+    "mean_material_domains_per_ward": 0.363636,
+    "water_flags": 33,
+    "sanitation_flags": 38,
+    "tau": 0.1,
+    "k_min_of_10": 10,
+    "stability": 1.0,
+    "ward_flag_status_changed_vs_base": 4,
+    "ward_domain_cells_changed_vs_base": 6,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 42,
+    "abstain_wards": 156,
+    "total_ward_domain_flags": 61,
+    "mean_material_domains_per_ward": 0.308081,
+    "water_flags": 24,
+    "sanitation_flags": 36,
+    "tau": 0.15,
+    "k_min_of_10": 5,
+    "stability": 0.5,
+    "ward_flag_status_changed_vs_base": 10,
+    "ward_domain_cells_changed_vs_base": 17,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 41,
+    "abstain_wards": 157,
+    "total_ward_domain_flags": 59,
+    "mean_material_domains_per_ward": 0.29798,
+    "water_flags": 24,
+    "sanitation_flags": 35,
+    "tau": 0.15,
+    "k_min_of_10": 6,
+    "stability": 0.6,
+    "ward_flag_status_changed_vs_base": 11,
+    "ward_domain_cells_changed_vs_base": 19,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 40,
+    "abstain_wards": 158,
+    "total_ward_domain_flags": 55,
+    "mean_material_domains_per_ward": 0.277778,
+    "water_flags": 21,
+    "sanitation_flags": 34,
+    "tau": 0.15,
+    "k_min_of_10": 7,
+    "stability": 0.7,
+    "ward_flag_status_changed_vs_base": 12,
+    "ward_domain_cells_changed_vs_base": 23,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 40,
+    "abstain_wards": 158,
+    "total_ward_domain_flags": 54,
+    "mean_material_domains_per_ward": 0.272727,
+    "water_flags": 20,
+    "sanitation_flags": 34,
+    "tau": 0.15,
+    "k_min_of_10": 8,
+    "stability": 0.8,
+    "ward_flag_status_changed_vs_base": 12,
+    "ward_domain_cells_changed_vs_base": 24,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 39,
+    "abstain_wards": 159,
+    "total_ward_domain_flags": 52,
+    "mean_material_domains_per_ward": 0.262626,
+    "water_flags": 19,
+    "sanitation_flags": 33,
+    "tau": 0.15,
+    "k_min_of_10": 9,
+    "stability": 0.9,
+    "ward_flag_status_changed_vs_base": 13,
+    "ward_domain_cells_changed_vs_base": 26,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 37,
+    "abstain_wards": 161,
+    "total_ward_domain_flags": 49,
+    "mean_material_domains_per_ward": 0.247475,
+    "water_flags": 18,
+    "sanitation_flags": 31,
+    "tau": 0.15,
+    "k_min_of_10": 10,
+    "stability": 1.0,
+    "ward_flag_status_changed_vs_base": 15,
+    "ward_domain_cells_changed_vs_base": 29,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 33,
+    "abstain_wards": 165,
+    "total_ward_domain_flags": 40,
+    "mean_material_domains_per_ward": 0.20202,
+    "water_flags": 15,
+    "sanitation_flags": 25,
+    "tau": 0.2,
+    "k_min_of_10": 5,
+    "stability": 0.5,
+    "ward_flag_status_changed_vs_base": 19,
+    "ward_domain_cells_changed_vs_base": 38,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 33,
+    "abstain_wards": 165,
+    "total_ward_domain_flags": 39,
+    "mean_material_domains_per_ward": 0.19697,
+    "water_flags": 14,
+    "sanitation_flags": 25,
+    "tau": 0.2,
+    "k_min_of_10": 6,
+    "stability": 0.6,
+    "ward_flag_status_changed_vs_base": 19,
+    "ward_domain_cells_changed_vs_base": 39,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 31,
+    "abstain_wards": 167,
+    "total_ward_domain_flags": 34,
+    "mean_material_domains_per_ward": 0.171717,
+    "water_flags": 10,
+    "sanitation_flags": 24,
+    "tau": 0.2,
+    "k_min_of_10": 7,
+    "stability": 0.7,
+    "ward_flag_status_changed_vs_base": 21,
+    "ward_domain_cells_changed_vs_base": 44,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 29,
+    "abstain_wards": 169,
+    "total_ward_domain_flags": 31,
+    "mean_material_domains_per_ward": 0.156566,
+    "water_flags": 9,
+    "sanitation_flags": 22,
+    "tau": 0.2,
+    "k_min_of_10": 8,
+    "stability": 0.8,
+    "ward_flag_status_changed_vs_base": 23,
+    "ward_domain_cells_changed_vs_base": 47,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 25,
+    "abstain_wards": 173,
+    "total_ward_domain_flags": 27,
+    "mean_material_domains_per_ward": 0.136364,
+    "water_flags": 5,
+    "sanitation_flags": 22,
+    "tau": 0.2,
+    "k_min_of_10": 9,
+    "stability": 0.9,
+    "ward_flag_status_changed_vs_base": 27,
+    "ward_domain_cells_changed_vs_base": 51,
+    "is_shipped_rule": false
+   },
+   {
+    "flagged_wards": 22,
+    "abstain_wards": 176,
+    "total_ward_domain_flags": 23,
+    "mean_material_domains_per_ward": 0.116162,
+    "water_flags": 4,
+    "sanitation_flags": 19,
+    "tau": 0.2,
+    "k_min_of_10": 10,
+    "stability": 1.0,
+    "ward_flag_status_changed_vs_base": 30,
+    "ward_domain_cells_changed_vs_base": 55,
+    "is_shipped_rule": false
+   }
+  ]
+ },
+ "B6_intervals": {
+  "level": 0.8,
+  "methods": [
+   {
+    "method": "CV+ (nested, all ward-repeats)",
+    "coverage": 0.804545,
+    "mean_width": 1.52419,
+    "coverage_Q1_lowest_outcome": 0.6125,
+    "coverage_Q5_highest_outcome": 0.54,
+    "note": "results/cvplus_intervals.csv; 1980 ward-repeats"
+   },
+   {
+    "method": "CV+ (shown in ward_table, bounds averaged over repeats)",
+    "coverage": 0.80303,
+    "mean_width": 1.52419,
+    "coverage_Q1_lowest_outcome": 0.6,
+    "coverage_Q5_highest_outcome": 0.55,
+    "note": "198 wards"
+   },
+   {
+    "method": "Split conformal (80/20 split of each outer training set)",
+    "coverage": 0.821212,
+    "mean_width": 1.592936,
+    "coverage_Q1_lowest_outcome": 0.6425,
+    "coverage_Q5_highest_outcome": 0.595,
+    "note": "1980 ward-repeats over the same 50 outer folds; nested and honest"
+   },
+   {
+    "method": "Normal: prediction +/- 1.2816 x inner-CV RMSE",
+    "coverage": 0.79798,
+    "mean_width": 1.486278,
+    "coverage_Q1_lowest_outcome": 0.6075,
+    "coverage_Q5_highest_outcome": 0.5325,
+    "note": "1980 ward-repeats over the same 50 outer folds; nested and honest"
+   }
+  ],
+  "conformal_design": "inside each outer training set (158 wards), 20% (32 wards) are held out as a calibration set by a fixed seed; ridge is fitted on the other 126 wards; the interval half-width is the ceil(0.8 x 33)=27th smallest absolute calibration residual; that model predicts the outer test wards",
+  "normal_design": "inside each outer training set, RMSE comes from an inner 5-fold CV; ridge is then fitted on all 158 training wards; the interval is prediction +/- 1.2816 x RMSE (the 90th percentile of a normal distribution, giving 80% central coverage)",
+  "cvplus_guarantee_note": "CV+ guarantee is worst case about 1 - 2*alpha; for a nominal 80% interval (alpha=0.20) that is about 60%, so coverage near 80% is typical but not guaranteed. Exact citation: Barber, R. F., Candes, E. J., Ramdas, A., & Tibshirani, R. J. (2021). Predictive inference with the jackknife+. The Annals of Statistics, 49(1), 486-507. https://doi.org/10.1214/20-AOS1965 (CV+ is proposed in Section 4 of that paper)."
+ },
+ "B7_grids": {
+  "rows": [
+   {
+    "model": "ridge",
+    "tuning": "RidgeCV, efficient leave-one-out inside the training fold",
+    "grid": "alpha: 60 values on np.logspace(-2, 5, 60)",
+    "grid_size": "60 alphas",
+    "selected_from_file": "alpha: 322.4590545296398 (1/50 folds), 423.75871606040636 (4/50 folds), 556.8813990945267 (26/50 folds), 731.8242219076182 (19/50 folds)"
+   },
+   {
+    "model": "lasso",
+    "tuning": "LassoCV, inner 5-fold, alpha chosen on the estimator's own path (60 alphas)",
+    "grid": "alpha path: 60 values chosen by LassoCV from the data (not a fixed list)",
+    "grid_size": "60 along path",
+    "selected_from_file": "alpha median 0.075956; nonzero coefficients median 12.0"
+   },
+   {
+    "model": "enet",
+    "tuning": "ElasticNetCV, inner 5-fold, alpha chosen on the estimator's own path (40 alphas per l1_ratio)",
+    "grid": "l1_ratio: [0.01, 0.05, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0]; alpha path: 40 values chosen from the data",
+    "grid_size": "8 l1_ratios x up to 40 alphas",
+    "selected_from_file": "l1_ratio counts 0.01: 35, 0.05: 5, 0.1: 6, 0.3: 1, 0.9: 3"
+   },
+   {
+    "model": "pls",
+    "tuning": "GridSearchCV, inner 5-fold",
+    "grid": "n_components: [1, 2, 3, 4, 6, 8]",
+    "grid_size": "6 combinations",
+    "selected_from_file": "n_components counts 1: 46, 2: 4"
+   },
+   {
+    "model": "rf",
+    "tuning": "GridSearchCV, inner 5-fold; 300 trees",
+    "grid": "max_features: [0.01, 0.02, 0.05, 0.1, 0.2, 0.33]; min_samples_leaf: [1, 3, 6, 10, 15]",
+    "grid_size": "30 combinations",
+    "selected_from_file": "max_features 0.02: 5, 0.05: 18, 0.1: 22, 0.2: 3, 0.33: 2; min_samples_leaf 1: 22, 10: 5, 3: 15, 6: 8"
+   },
+   {
+    "model": "et",
+    "tuning": "GridSearchCV, inner 5-fold; 300 trees",
+    "grid": "max_features: [0.01, 0.02, 0.05, 0.1, 0.2, 0.33]; min_samples_leaf: [1, 3, 6, 10, 15]",
+    "grid_size": "30 combinations",
+    "selected_from_file": "max_features 0.02: 7, 0.05: 9, 0.1: 10, 0.2: 16, 0.33: 8; min_samples_leaf 1: 21, 10: 8, 3: 14, 6: 7"
+   },
+   {
+    "model": "gbr",
+    "tuning": "GridSearchCV, inner 5-fold; 300 trees, subsample 0.8",
+    "grid": "learning_rate: [0.005, 0.01, 0.03]; max_depth: [1, 2, 3]",
+    "grid_size": "9 combinations",
+    "selected_from_file": "learning_rate 0.005: 6, 0.01: 42, 0.03: 2; max_depth 1: 39, 2: 7, 3: 4"
+   },
+   {
+    "model": "stack",
+    "tuning": "StackingRegressor with internal 5-fold CV; meta-learner non-negative linear; base ridge tuned, PLS tuned, extra trees fixed",
+    "grid": "ridge alpha: 60 alphas; PLS n_components: 6 values; extra trees fixed: {\"max_features\": 0.33, \"min_samples_leaf\": 2, \"n_estimators\": 300}",
+    "grid_size": "as base learners",
+    "selected_from_file": "weights median: et 0.522035, pls 0.449756; weight_ridge counts 0.0: 46, 0.24126692651873416: 1, 0.37962356727630286: 1, 0.7940133536545377: 1, 0.9634037369895003: 1"
+   },
+   {
+    "model": "avg",
+    "tuning": "VotingRegressor mean of ridge (tuned) and extra trees (fixed)",
+    "grid": "ridge alpha: 60 alphas; extra trees fixed: {\"max_features\": 0.33, \"min_samples_leaf\": 2, \"n_estimators\": 300}",
+    "grid_size": "as ridge",
+    "selected_from_file": "ridge_alpha: 322.4590545296398 (1/50), 423.75871606040636 (4/50), 556.8813990945267 (26/50), 731.8242219076182 (19/50)"
+   }
+  ],
+  "source": "src/wardq/models.py (GRIDS, RIDGE_ALPHAS, ENET_L1_RATIOS, FIXED_ET) and results/hyperparameters_summary.json; all tuning is inside every training fold"
+ },
+ "B8_leakage_design": {
+  "validation_split_role": "In the draft's protocol the working set (real + synthetic rows) was split 80%/20% into training and validation rows (random_state 42) after synthetic rows had been made from all wards. The 20% validation split was the model-selection / early-stopping check, so synthetic copies of validation wards sat in training and the validation score measured near-copies, not new wards.",
+  "validation_split_numbers": {
+   "et_draft": {
+    "earlier_design": {
+     "median_n_val": 75.0,
+     "median_n_val_related": 60.5,
+     "median_n_val_clean_real": 12.0,
+     "median_val_r2_all": 0.691437,
+     "median_val_r2_related": 0.804303,
+     "median_val_r2_clean_real": 0.278402,
+     "median_test_r2": 0.687288
+    },
+    "in_fold": {
+     "median_n_val": 33.0,
+     "median_n_val_related": 0.0,
+     "median_n_val_clean_real": 33.0,
+     "median_val_r2_all": 0.322768,
+     "median_val_r2_related": null,
+     "median_val_r2_clean_real": 0.322768,
+     "median_test_r2": 0.301858
+    },
+    "none": {
+     "median_n_val": 33.0,
+     "median_n_val_related": 0.0,
+     "median_n_val_clean_real": 33.0,
+     "median_val_r2_all": 0.292725,
+     "median_val_r2_related": null,
+     "median_val_r2_clean_real": 0.292725,
+     "median_test_r2": 0.292595
+    },
+    "seed42_earlier_design": {
+     "n_val": 75,
+     "n_val_related": 62,
+     "n_val_clean_real": 12,
+     "val_r2_all": 0.743299,
+     "val_r2_related": 0.839073,
+     "val_r2_clean_real": 0.193833
+    }
+   },
+   "ridge": {
+    "earlier_design": {
+     "median_n_val": 75.0,
+     "median_n_val_related": 60.5,
+     "median_n_val_clean_real": 12.0,
+     "median_val_r2_all": 0.322034,
+     "median_val_r2_related": 0.429815,
+     "median_val_r2_clean_real": 0.023201,
+     "median_test_r2": 0.392117
+    },
+    "in_fold": {
+     "median_n_val": 33.0,
+     "median_n_val_related": 0.0,
+     "median_n_val_clean_real": 33.0,
+     "median_val_r2_all": -0.664058,
+     "median_val_r2_related": null,
+     "median_val_r2_clean_real": -0.664058,
+     "median_test_r2": -0.560772
+    },
+    "none": {
+     "median_n_val": 33.0,
+     "median_n_val_related": 0.0,
+     "median_n_val_clean_real": 33.0,
+     "median_val_r2_all": 0.331589,
+     "median_val_r2_related": null,
+     "median_val_r2_clean_real": 0.331589,
+     "median_test_r2": 0.32685
+    },
+    "seed42_earlier_design": {
+     "n_val": 75,
+     "n_val_related": 62,
+     "n_val_clean_real": 12,
+     "val_r2_all": 0.40899,
+     "val_r2_related": 0.450654,
+     "val_r2_clean_real": 0.138341
+    }
+   }
+  },
+  "best_of_twelve_design": "Each of the 50 folds of the project's repeated 5-fold x 10 CV (~158 training / ~40 test wards) was treated as one reported single split. All 12 models were scored on the same test fold; the reported score is the maximum over the 12 (best-of-twelve). The winners were then compared with (a) their own repeated-CV value (mean fold R^2 and pooled R^2) and (b) their R^2 on the disjoint remainder of the same repeat (the ~158 other wards).",
+  "leakage_table_with_ridge": [
+   {
+    "experiment": "100 hold-outs, 33 held-out wards",
+    "model": "et_draft",
+    "model_label": "Extra trees (earlier draft: 200 trees, max depth 10)",
+    "condition": "earlier_design",
+    "test_r2_mean": 0.677873,
+    "test_r2_sd": 0.100103,
+    "test_r2_median": 0.687288,
+    "test_r2_q25": 0.617316,
+    "test_r2_q75": 0.739109,
+    "n_seeds": 100.0
+   },
+   {
+    "experiment": "100 hold-outs, 33 held-out wards",
+    "model": "et_draft",
+    "model_label": "Extra trees (earlier draft: 200 trees, max depth 10)",
+    "condition": "in_fold",
+    "test_r2_mean": 0.283465,
+    "test_r2_sd": 0.168601,
+    "test_r2_median": 0.301858,
+    "test_r2_q25": 0.175467,
+    "test_r2_q75": 0.413821,
+    "n_seeds": 100.0
+   },
+   {
+    "experiment": "100 hold-outs, 33 held-out wards",
+    "model": "et_draft",
+    "model_label": "Extra trees (earlier draft: 200 trees, max depth 10)",
+    "condition": "none",
+    "test_r2_mean": 0.273617,
+    "test_r2_sd": 0.177444,
+    "test_r2_median": 0.292595,
+    "test_r2_q25": 0.158262,
+    "test_r2_q75": 0.408997,
+    "n_seeds": 100.0
+   },
+   {
+    "experiment": "repeated 5-fold x 10 CV (real test wards)",
+    "model": "et_draft",
+    "model_label": "Extra trees (earlier draft: 200 trees, max depth 10)",
+    "condition": "earlier_design",
+    "test_r2_mean": 0.696894,
+    "test_r2_sd": 0.006567,
+    "test_r2_median": null,
+    "test_r2_q25": null,
+    "test_r2_q75": null,
+    "n_seeds": null
+   },
+   {
+    "experiment": "repeated 5-fold x 10 CV (real test wards)",
+    "model": "et_draft",
+    "model_label": "Extra trees (earlier draft: 200 trees, max depth 10)",
+    "condition": "in_fold",
+    "test_r2_mean": 0.312851,
+    "test_r2_sd": 0.031551,
+    "test_r2_median": null,
+    "test_r2_q25": null,
+    "test_r2_q75": null,
+    "n_seeds": null
+   },
+   {
+    "experiment": "repeated 5-fold x 10 CV (real test wards)",
+    "model": "et_draft",
+    "model_label": "Extra trees (earlier draft: 200 trees, max depth 10)",
+    "condition": "none",
+    "test_r2_mean": 0.302884,
+    "test_r2_sd": 0.034496,
+    "test_r2_median": null,
+    "test_r2_q25": null,
+    "test_r2_q75": null,
+    "n_seeds": null
+   },
+   {
+    "experiment": "100 hold-outs, 33 held-out wards",
+    "model": "ridge",
+    "model_label": "Ridge (final model)",
+    "condition": "earlier_design",
+    "test_r2_mean": 0.351581,
+    "test_r2_sd": 0.191092,
+    "test_r2_median": 0.392117,
+    "test_r2_q25": 0.285889,
+    "test_r2_q75": 0.461955,
+    "n_seeds": 100.0
+   },
+   {
+    "experiment": "100 hold-outs, 33 held-out wards",
+    "model": "ridge",
+    "model_label": "Ridge (final model)",
+    "condition": "in_fold",
+    "test_r2_mean": -0.76725,
+    "test_r2_sd": 0.713642,
+    "test_r2_median": -0.560772,
+    "test_r2_q25": -1.195134,
+    "test_r2_q75": -0.245368,
+    "n_seeds": 100.0
+   },
+   {
+    "experiment": "100 hold-outs, 33 held-out wards",
+    "model": "ridge",
+    "model_label": "Ridge (final model)",
+    "condition": "none",
+    "test_r2_mean": 0.311264,
+    "test_r2_sd": 0.141427,
+    "test_r2_median": 0.32685,
+    "test_r2_q25": 0.257027,
+    "test_r2_q75": 0.396798,
+    "n_seeds": 100.0
+   },
+   {
+    "experiment": "repeated 5-fold x 10 CV (real test wards)",
+    "model": "ridge",
+    "model_label": "Ridge (final model)",
+    "condition": "earlier_design",
+    "test_r2_mean": 0.324998,
+    "test_r2_sd": 0.03282,
+    "test_r2_median": null,
+    "test_r2_q25": null,
+    "test_r2_q75": null,
+    "n_seeds": null
+   },
+   {
+    "experiment": "repeated 5-fold x 10 CV (real test wards)",
+    "model": "ridge",
+    "model_label": "Ridge (final model)",
+    "condition": "in_fold",
+    "test_r2_mean": -0.464456,
+    "test_r2_sd": 0.190504,
+    "test_r2_median": null,
+    "test_r2_q25": null,
+    "test_r2_q75": null,
+    "n_seeds": null
+   },
+   {
+    "experiment": "repeated 5-fold x 10 CV (real test wards)",
+    "model": "ridge",
+    "model_label": "Ridge (final model)",
+    "condition": "in_fold_grouped",
+    "test_r2_mean": 0.329603,
+    "test_r2_sd": 0.019383,
+    "test_r2_median": null,
+    "test_r2_q25": null,
+    "test_r2_q75": null,
+    "n_seeds": null
+   },
+   {
+    "experiment": "repeated 5-fold x 10 CV (real test wards)",
+    "model": "ridge",
+    "model_label": "Ridge (final model)",
+    "condition": "none",
+    "test_r2_mean": 0.340795,
+    "test_r2_sd": 0.01697,
+    "test_r2_median": null,
+    "test_r2_q25": null,
+    "test_r2_q75": null,
+    "n_seeds": null
+   }
+  ],
+  "publications_that_augment_before_splitting": [
+   {
+    "citation": "Idrees, M. et al. (2026). SMOTE placement in cross-validation pipelines: Quantifying performance inflation across tabular medical datasets. PLOS ONE.",
+    "doi": "10.1371/journal.pone.0353226",
+    "finding": "SMOTE applied before cross-validation raised minority-class F1 by 0.418 (95% CI 0.360-0.476) with Random Forest on real patients; the oversample-then-cross-validate pipeline gave near-perfect results with up to 95% synthetic test cases."
+   },
+   {
+    "citation": "Lee, H., Cheon, H., Lee, S., Shim, M. et al. (2023). Risk of data leakage in estimating the diagnostic performance of a deep-learning-based computer-aided system for psychiatric disorders. Scientific Reports.",
+    "doi": "10.1038/s41598-023-43542-8",
+    "finding": "Cross-validation that augments trials before splitting puts augmented records from the same participant in training and test, inflating diagnostic performance; the correct protocol splits before augmentation."
+   },
+   {
+    "citation": "Apicella, A., Isgro, F., & Prevete, R. (2025). Don't push the button! Exploring data leakage risks in machine learning and transfer learning. Artificial Intelligence Review.",
+    "doi": "10.1007/s10462-025-11326-3",
+    "finding": "Reviews synthesis leakage: including evaluation samples in the data used to generate synthetic samples (e.g. SMOTE) inflates test accuracy as the overlap grows."
+   }
+  ]
+ },
+ "B9_published_comparison": {
+  "rows": [
+   {
+    "study": "Arribas-Bel, Patino & Duque (2017)",
+    "doi": "10.1371/journal.pone.0176684",
+    "journal": "PLOS ONE 12(5): e0176684",
+    "city": "Liverpool, UK",
+    "spatial_unit": "LSOAs (Lower Layer Super Output Areas)",
+    "target": "Living Environment Deprivation index",
+    "features": "satellite image land cover, spectral, texture, structure",
+    "validation": "250 repeated random train/test splits (cross-validated median R^2)",
+    "reported_r2": "RF 0.54; Gradient Boost 0.50; OLS 0.30; spatial lag 0.43 (not cross-validated)",
+    "our_r2_ridge_random_cv": 0.341,
+    "source_check": "PLOS ONE article text: abstract, Results (Model performance) and Conclusions"
+   },
+   {
+    "study": "Duque, Patino, Ruiz, Pardo-Pascual et al. (2015)",
+    "doi": "10.1016/j.landurbplan.2014.11.009",
+    "journal": "Landscape and Urban Planning 135: 11-21",
+    "city": "Medellin, Colombia",
+    "spatial_unit": "urban blocks / analytical regions",
+    "target": "Slum Index (intra-urban poverty)",
+    "features": "VHR image land cover and texture metrics",
+    "validation": "OLS regression (explanatory, in-sample R^2)",
+    "reported_r2": "up to 0.59 (59% of the variation of the Slum Index)",
+    "our_r2_ridge_random_cv": 0.341,
+    "source_check": "ScienceDirect highlights and abstract: 'Remote sensing variables explain 59% of the variation of Slum Index'"
+   },
+   {
+    "study": "Muneton-Santa & Manrique-Ruiz (2023)",
+    "doi": "10.3390/socsci12050296",
+    "journal": "Social Sciences 12(5): 296",
+    "city": "Medellin, Colombia",
+    "spatial_unit": "urban street blocks",
+    "target": "Multidimensional Poverty Index",
+    "features": "OpenStreetMap and ESA land-cover spatial features",
+    "validation": "train/test split, machine-learning models",
+    "reported_r2": "not reported for the study's own models (best own metric: Random Forest MAE 0.07504); related-work values only, so no own R^2 for the comparison table",
+    "our_r2_ridge_random_cv": 0.341,
+    "source_check": "MDPI article Results and Conclusions; only MAE is reported for own models"
+   }
+  ],
+  "note": "Values were checked against the publisher pages listed in source_check. Arribas-Bel et al. and Duque et al. are the two with reported R^2 for their own models; the third was checked and is listed as a study without its own R^2.",
+  "extra_context": "A ward-level quality-of-life study in Gauteng, South Africa (WITS University MSc thesis, 2025, wiredspace.wits.ac.za/items/ab924531-613f-496b-8e67-f5017edc5e9e) reports a negative out-of-sample R^2 at ward level when predicting a multidimensional quality-of-life index from satellite images; it is a thesis, not a peer-reviewed paper."
+ },
+ "A9_cvplus_text_note": {
+  "statement": "The CV+ guarantee is a worst-case bound of about 1 - 2*alpha. For a nominal 80% interval alpha = 0.20, so the guaranteed coverage can be as low as about 60%. Coverage near 80% is typical in practice but is not guaranteed. The guarantee also assumes exchangeable wards, which spatial data may violate.",
+  "citation": "Barber, R. F., Candes, E. J., Ramdas, A., & Tibshirani, R. J. (2021). Predictive inference with the jackknife+. The Annals of Statistics, 49(1), 486-507. https://doi.org/10.1214/20-AOS1965",
+  "where_to_paste": "Methods / prediction intervals paragraph and the Limitations section"
+ },
+ "not_done": [
+  {
+   "item": "B2 spatial lag or spatial error model",
+   "reason": "no spatial econometrics package (libpysal, esda, spreg, geopandas) is in the pinned environment; adding one was out of scope. The neighbour-feature ridge is the reduced-form alternative reported here."
+  },
+  {
+   "item": "Figures for the literature comparison",
+   "reason": "not requested; only a numeric table was requested."
+  }
+ ],
+ "figures": [
+  "fig1_observed_vs_predicted.png",
+  "fig2_forest_delta_r2.png",
+  "fig3_coverage_quintiles.png",
+  "fig4_residual_map_moran.png",
+  "fig5_leakage_distributions.png"
+ ]
+}

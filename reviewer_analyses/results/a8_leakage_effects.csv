@@ -1,0 +1,7 @@
+model,comparison,n_seeds,mean_diff_r2,median_diff_r2,q25,q75,frac_seeds_positive,wilcoxon_p_reported,wilcoxon_p_numeric
+et_draft,earlier_design minus none,100,0.404256,0.376084,0.293403,0.512651,1.0,< 1e-15,0.0
+et_draft,in_fold minus none,100,0.009848,0.009006,-0.013062,0.033474,0.57,0.00953,0.009528
+et_draft,earlier_design minus in_fold,100,0.394408,0.370923,0.284676,0.492311,1.0,< 1e-15,0.0
+ridge,earlier_design minus none,100,0.040317,0.071894,0.013114,0.112369,0.78,1.8e-05,1.8e-05
+ridge,in_fold minus none,100,-1.078515,-0.848219,-1.484512,-0.54752,0.0,< 1e-15,0.0
+ridge,earlier_design minus in_fold,100,1.118832,0.900116,0.567663,1.482444,1.0,< 1e-15,0.0

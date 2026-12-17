@@ -1,0 +1,14 @@
+experiment,model,model_label,condition,test_r2_mean,test_r2_sd,test_r2_median,test_r2_q25,test_r2_q75,n_seeds
+"100 hold-outs, 33 held-out wards",et_draft,"Extra trees (earlier draft: 200 trees, max depth 10)",earlier_design,0.677873,0.100103,0.687288,0.617316,0.739109,100.0
+"100 hold-outs, 33 held-out wards",et_draft,"Extra trees (earlier draft: 200 trees, max depth 10)",in_fold,0.283465,0.168601,0.301858,0.175467,0.413821,100.0
+"100 hold-outs, 33 held-out wards",et_draft,"Extra trees (earlier draft: 200 trees, max depth 10)",none,0.273617,0.177444,0.292595,0.158262,0.408997,100.0
+repeated 5-fold x 10 CV (real test wards),et_draft,"Extra trees (earlier draft: 200 trees, max depth 10)",earlier_design,0.696894,0.006567,,,,
+repeated 5-fold x 10 CV (real test wards),et_draft,"Extra trees (earlier draft: 200 trees, max depth 10)",in_fold,0.312851,0.031551,,,,
+repeated 5-fold x 10 CV (real test wards),et_draft,"Extra trees (earlier draft: 200 trees, max depth 10)",none,0.302884,0.034496,,,,
+"100 hold-outs, 33 held-out wards",ridge,Ridge (final model),earlier_design,0.351581,0.191092,0.392117,0.285889,0.461955,100.0
+"100 hold-outs, 33 held-out wards",ridge,Ridge (final model),in_fold,-0.76725,0.713642,-0.560772,-1.195134,-0.245368,100.0
+"100 hold-outs, 33 held-out wards",ridge,Ridge (final model),none,0.311264,0.141427,0.32685,0.257027,0.396798,100.0
+repeated 5-fold x 10 CV (real test wards),ridge,Ridge (final model),earlier_design,0.324998,0.03282,,,,
+repeated 5-fold x 10 CV (real test wards),ridge,Ridge (final model),in_fold,-0.464456,0.190504,,,,
+repeated 5-fold x 10 CV (real test wards),ridge,Ridge (final model),in_fold_grouped,0.329603,0.019383,,,,
+repeated 5-fold x 10 CV (real test wards),ridge,Ridge (final model),none,0.340795,0.01697,,,,

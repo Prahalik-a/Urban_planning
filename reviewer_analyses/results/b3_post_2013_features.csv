@@ -1,0 +1,23 @@
+feature,label,source,period,domain,reason
+log_density,"Population density, 2011 (natural log)",Census 2011 PCA + BBMP inventory,undated inventory (after 2013); 2011 population,Demographics,"undated BBMP inventory, after 2013"
+log_area,Ward area (natural log),BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+road_density,Road length per km² of ward area,BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+lights_per_km,Streetlights per road-km,BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+lights_per_1k,"Streetlights per 1,000 residents",BBMP inventory + Census 2011 PCA,undated inventory (after 2013); 2011 population,Public infrastructure,"undated BBMP inventory, after 2013"
+parks_per_1k,"Parks per 1,000 residents",BBMP inventory + Census 2011 PCA,undated inventory (after 2013); 2011 population,Public infrastructure,"undated BBMP inventory, after 2013"
+park_m2_per_cap,Park area per resident,BBMP inventory + Census 2011 PCA,undated inventory (after 2013); 2011 population,Public infrastructure,"undated BBMP inventory, after 2013"
+lakes_per_km2,Lakes per km²,BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+lake_share_area,Lake area as a share of ward area,BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+playgrounds_per_1k,"Playgrounds per 1,000 residents",BBMP inventory + Census 2011 PCA,undated inventory (after 2013); 2011 population,Public infrastructure,"undated BBMP inventory, after 2013"
+pg_m2_per_cap,Playground area per resident,BBMP inventory + Census 2011 PCA,undated inventory (after 2013); 2011 population,Public infrastructure,"undated BBMP inventory, after 2013"
+schools_per_1k,"Government schools per 1,000 residents",BBMP inventory + Census 2011 PCA,undated inventory (after 2013); 2011 population,Public infrastructure,"undated BBMP inventory, after 2013"
+police_stations,Police stations in the ward,BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+fire_station,Fire station in the ward,BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+bmtc_ttmc,BMTC traffic and transit management centre in the ward,BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+busstops_per_km2,Bus stops per km²,BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+log_busroutes,Bus routes serving the ward (log of 1 + routes),BBMP inventory,undated inventory (after 2013),Public infrastructure,"undated BBMP inventory, after 2013"
+waste_kg_cap,Waste generated per resident,BBMP SWM 2019 + Census 2011 PCA,1 January 2019; 2011 population,Solid waste,solid-waste table dated 1 January 2019
+sweep_kg_cap,Street-sweeping waste per resident,BBMP SWM 2019 + Census 2011 PCA,1 January 2019; 2011 population,Solid waste,solid-waste table dated 1 January 2019
+commwaste_kg_cap,Commercial waste per resident,BBMP SWM 2019 + Census 2011 PCA,1 January 2019; 2011 population,Solid waste,solid-waste table dated 1 January 2019
+vehicles_per_10k,"Waste collection vehicles per 10,000 residents",BBMP SWM 2019 + Census 2011 PCA,1 January 2019; 2011 population,Solid waste,solid-waste table dated 1 January 2019
+vehicles_per_tonne,Waste collection vehicles per tonne of daily waste,BBMP SWM 2019,1 January 2019,Solid waste,solid-waste table dated 1 January 2019

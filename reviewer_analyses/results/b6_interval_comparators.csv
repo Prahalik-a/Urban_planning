@@ -1,0 +1,5 @@
+method,coverage,mean_width,coverage_Q1_lowest_outcome,coverage_Q5_highest_outcome,note
+"CV+ (nested, all ward-repeats)",0.8045454545454546,1.5241898081609355,0.6125,0.54,results/cvplus_intervals.csv; 1980 ward-repeats
+"CV+ (shown in ward_table, bounds averaged over repeats)",0.803030303030303,1.5241898081609357,0.6,0.55,198 wards
+Split conformal (80/20 split of each outer training set),0.8212121212121212,1.5929360426857555,0.6425,0.595,1980 ward-repeats over the same 50 outer folds; nested and honest
+Normal: prediction +/- 1.2816 x inner-CV RMSE,0.797979797979798,1.4862779191852924,0.6075,0.5325,1980 ward-repeats over the same 50 outer folds; nested and honest
