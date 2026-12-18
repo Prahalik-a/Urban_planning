@@ -157,36 +157,45 @@ cannot separate wards (R² −0.11 around the core mean), so a difference of one
 two core wards is not evidence that one ward is worse than the other. A band or a model-based what-if may be
 used for screening and description; a ranking or funding decision about a ward still needs a field audit.
 
-## The computed path and the estimated path
+## A new year: three paths, one frozen model
 
-The dashboard's **New year, same city** page accepts one year of data at a time, and it is explicit about
-which of two paths made each number.
+The dashboard's **New year, same city** page accepts another year of data along three paths. Every path
+uses the saved final 2013 ridge model (its saved penalty, the scaler learned on the 198 training wards, the
+saved CV+ interval model). Nothing is fitted on an uploaded file, and the 2013 official view is never
+overwritten.
 
-- **Computed (path 1).** The official 2013 score is the plain average of the five front scores (water,
-environment, sanitation, mobility, amenities), as the Scoring rule page checks on this project's data and on
-the Databook's own table. So for a year that arrives with five front scores per ward, the total is not a
-prediction: it is computed by the official rule, rounded to two decimals, and the five 20% bands are built
-from those totals with the same tie rule (never split a tie). No model is used, no target year is needed,
-and every page opened on such a file is labelled computed by the official rule, not measured. The front
-scores themselves must be built with Janaagraha's own indicator rules, which are not published, so the page
-accepts front scores but cannot make them from a raw survey.
-- **Estimated (path 2).** If a year arrives as the 105 model inputs plus a measured total, the shipped
-pipeline is retrained on that file (at least 50 wards, refused below that), the cross-validated R² is
-reported before any page opens, and every page opened on it is labelled estimated by a model trained on the
-frozen file, with the 80% interval shown.
+- **Path 1, features in, score out.** A CSV of the 105 feature columns (no score column) is validated the
+same way as the prediction tool and scored by the saved 2013 model, which gives the predicted score and
+its 80% interval. One ward is enough. Rows outside the 2013 training range are allowed and flagged. The
+page offers a download of the input plus `predicted_score`, `pi_lo`, `pi_hi`, and lets a file of 50 or
+more wards be loaded as an uploaded year.
+- **Path 2, score column in, full interface.** A CSV of the 105 feature columns plus a score column
+(`score`, `total`, `wqs` or `predicted_score`) and at least 50 wards opens every page on that year. The
+uploaded score column is that year's score; the saved 2013 weights are used unchanged for contributions,
+what-if, simulate rank and diagnostics. Bands and tie-aware ranks are recomputed from that year's score
+with the same names and rule as 2013, and what-if levels come from that year's wards. A file without a
+score column is refused with a pointer to path 1.
+- **Path 3, changed wards (crosswalk).** A GeoJSON of a later boundary is matched to the 198 old wards by
+polygon intersection area. Composite matches (two or more old wards) are flagged, a ward overlapping none
+is listed as no match and left out, and overlaps not summing to about one are flagged. Area-weighted
+features are built from the old wards, scored as path 1, and can be loaded as an uploaded year whose maps
+draw the new boundary; these numbers are labelled approximate, area-weighted from old wards.
 
-Neither path checks a new year's bands against a real survey: between the 2010 and 2013 rounds the same band
+Every page opened on an uploaded year says the year and the source of its score: predicted by the 2013
+model when the column is `predicted_score`, otherwise from the uploaded file. The sidebar **Year** switcher
+lists `2013 official` and the uploaded years of the session; switching back restores the 2013 view exactly.
+No path checks a new year's bands against a real survey: between the 2010 and 2013 rounds the same band
 held for 32% of wards and a ward stayed within one band 75% of the time. Inside the core the model cannot
-separate wards, and a file uploaded on either path keeps the core caveat. None of this is causal, and the
-uploaded data is held in the session only, never written to disk.
+separate wards, and an uploaded year keeps the core caveat. None of this is causal, and uploaded data is
+held in the session only, never written to disk.
 
 ## The dashboard pages
 
-The dashboard (`dashboard/app.py`) shows the frozen 2013 file and, if a file is uploaded, one other
-year. Its pages, in order: **Overview** (wards covered, mean total, R² with its interval, the five
-bands and their counts, how stable the bands are between the two rounds, how to read the app, one
-map), **Maps** (one map per front), **Simulate rank**, **New year, same city** (the upload and the
-crosswalk), **Map**, **Ward profile**, **Diagnostics** (the material deficit and the indicators to
+The dashboard (`dashboard/app.py`) shows the frozen 2013 file and, through the sidebar Year switcher,
+any uploaded year of the session. Its pages, in order: **Overview** (wards covered, mean total, R² with
+its interval, the five bands and their counts, how stable the bands are between the two rounds, how to
+read the app, one map), **Maps** (one map per front), **Simulate rank**, **New year, same city** (the
+three paths and the crosswalk), **Map**, **Ward profile**, **Diagnostics** (the material deficit and the indicators to
 examine), **What-if** (the single-input view, then "Moves that change the band" and "The best the
 model allows"), **Compare wards**, **Rankings** (official score only), **Ward recommendation** (one
 stated rule: bottom band first, then more material deficit fronts, then larger deficits; not a
@@ -199,10 +208,11 @@ source and the result of the check. The two model what-if sections are labelled 
 the model: the levels are values a real ward already reached, not a costed project, and the best
 setting is an upper bound of the model, not a plan.
 
-**A later boundary file.** The New year, same city page can read a 2022 boundary file and match each
+**A later boundary file.** The New year, same city page can read a later boundary GeoJSON and match each
 of its wards to the 198-ward layer by shared area. The result is a crosswalk with the area share, a
-split flag for a new ward that overlaps more than one old ward, and a no-match flag; it is never used
-to claim a result on the 2022 wards.
+composite flag for a new ward that overlaps two or more old wards, a flag when the overlaps do not sum
+to about one, and a no-match flag for a ward that overlaps none; area-weighted features scored by the
+2013 model are labelled approximate and are never a result on the new wards.
 
 ## Ethical considerations
 
@@ -246,8 +256,8 @@ to claim a result on the 2022 wards.
 - **Do not extrapolate.** The tool flags inputs outside the range of the 198 wards. Predictions for
   such inputs, for later ward boundaries, for other cities or for other years are not supported, and
   the model is not a forecast of later years: the target is the 2013 score. The dashboard's new-year
-  pages either apply the published averaging rule to uploaded front scores or retrain on an uploaded
-  measured total; they never extend the 2013 model forward.
+  pages score a new year's features with the saved 2013 model, or open the app on a new year's score
+  column; they never fit a model on the upload and never extend the 2013 model forward.
 - **What-if changes are associations.** They show how the prediction moves when inputs change while
   everything else stays fixed. Some associations run against intuition, and none is an expected
   effect of an intervention.

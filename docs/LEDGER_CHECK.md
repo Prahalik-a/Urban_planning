@@ -55,9 +55,9 @@ could not be traced is listed under [Untraced numbers](#untraced-numbers).
 | Front cases: new score, change, range, band, bands moved | What-if "Moves that change the band" | e.g. ward 6 Sanitation: 4.05, +0.38 (+0.22 to +0.52), Bottom to Lower | Re-scored with `models/final_model.joblib`; input levels from `data/processed/ward_features.csv`; bands from the band rule | Pass |
 | Best setting: best score, change, range, band, eight biggest inputs | What-if "The best the model allows" | e.g. ward 6: 5.07, +1.405 (0.967 to 1.717), Top fifth, four bands up, eight inputs listed | Same re-scoring; observed extremes from `data/processed/ward_features.csv` | Pass |
 | Ward recommendation: band, deficit fronts, biggest lever, change | Ward recommendation table | 20 rows, all Bottom fifth; ward 6: +0.09 | `results/ward_deficits.csv` and the same re-scoring; top 20 only | Pass |
-| New-year path 1: total = mean of five fronts | New year, same city | computed per ward | Uploaded CSV, rule from `data/reference/wqs2013_databook_categories.csv` | Pass |
-| New-year path 2: cross-validated R² and RMSE | New year, same city | computed on the upload | Retrained pipeline on the uploaded file | Pass |
-| Crosswalk: area share, split and no-match flags | New year, same city | computed per ward | Uploaded 2022 GeoJSON intersected with `data/raw/BBMP_oldWards.geojson` | Pass |
+| New-year path 1: predicted score and 80% interval | New year, same city | computed per ward | The saved 2013 model (`models/final_model.joblib`) on the uploaded features | Pass |
+| New-year path 2: score column, bands and ranks | New year, same city | computed per ward | The uploaded score column; bands and tie-aware ranks recomputed from it | Pass |
+| Crosswalk: overlap shares, composite and no-match flags | New year, same city | computed per ward | Uploaded boundary GeoJSON intersected with `data/raw/BBMP_oldWards.geojson` | Pass |
 | Scoring rule: fitted weights 0.1998 to 0.2003 | Scoring rule table | e.g. Water 0.1998 | Least squares on `data/processed/wards.csv` (`wqs_2013` on the five fronts), computed when the page opens | Pass |
 | Scoring rule: largest distance from 0.200, R², residual SD, mean gap | Scoring rule cards | 0.0003, 1.0000, 0.0029, 0.0025 | Same fit | Pass |
 | Scoring rule: constant −0.0005 | Scoring rule caption | −0.00049 | Same fit | Pass |

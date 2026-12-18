@@ -37,7 +37,7 @@ error.
 | **Overview** (first) | The city landing page: the 198 wards covered (and that the 243-ward 2022 layer is not in the app), the mean official total, the cross-validated R² with its interval, how many wards sit in each of the five bands, how stable the bands are between the 2010 and 2013 rounds, a short "how to read this app" block and one map. | Any number that is not read from a shipped file, or a claim about the 2022 wards |
 | **Maps** | One map per 2013 front, one above the other on a fixed 0-10 scale, on a plain land background with the zone boundaries; the hover gives the ward, its front score, the official score, the prediction and the ward's two least favourable indicators in that front. | Country borders, coastlines or tiles from a map server |
 | **Simulate rank** | The ward's band on the official score, its tie-aware official rank, the out-of-fold prediction with its 80% interval, and the ward's band on the model's prediction (each card says which source it comes from); the what-if inputs; and after a change the new predicted score, the change with its bootstrap range, the new model band, how many bands it moved, the range of ranks that fits the score interval, the per-input split, and a "Can you trust this move?" line. | A promise that a change makes a ward better, a single model rank without its band and range, or causal wording |
-| **New year, same city** | Two ways in for one year of data: (1) a CSV of the five front scores, whose total is computed by the official rule and whose bands come from those totals, and (2) a CSV of the 105 model inputs with a measured total, which retrains the pipeline and reports the cross-validated R² before any page opens. Also a template CSV download and a ward crosswalk from an uploaded 2022 boundary file, area-weighted, with split and no-match flags. Uploaded data stays in the session only. | A model on path 1 (the total is the rule, not a prediction), a crosswalk without the 2022 layer, or a stored upload |
+| **New year, same city** | Three paths, all using the saved 2013 model and its 80% interval with nothing fitted on the upload. Path 1: a CSV of the 105 feature columns (template download), scored by the 2013 model, with a preview and a download of the input plus `predicted_score`, `pi_lo`, `pi_hi`. Path 2: a CSV of the features plus a score column (`score`, `total`, `wqs` or `predicted_score`), 50 or more wards, which opens the full app on that year. Path 3: a boundary GeoJSON matched to the 198 old wards by area, area-weighted features scored as path 1, composite and no-match flags. A year loaded from any path joins the sidebar Year switcher and stays in the session only. | A model fitted on the upload, a guessed match for a ward that overlaps no old ward, or a stored upload |
 | **Map** | Choropleth of the 198 wards, coloured by the official WQS 2013, one of its five components, the out-of-fold prediction, or the residual (official minus prediction). Optional zone boundaries; the ward chosen in the sidebar is outlined. | League-table labels of the kind the earlier dashboard used, or tiles from a map server |
 | **Ward profile** | Official score (Databook) with two ranks of it: the tie-aware rank computed from the published two-decimal scores (ties share the best rank) and the Databook's own published rank (which breaks ties); zone and constituency; the out-of-fold prediction with its 80% interval; for core wards, the caveat that the model does not rank wards within the core; the five components against the zone and city medians; and the key inputs **in raw units** against the zone and city medians. All 105 inputs are in an expander. | In-sample predictions or scaled values |
 | **Diagnostics** | The signed contribution of each service domain (and the inputs it counts) to the ward's out-of-fold prediction, plus the grey "not interpreted" and context bars; the material deficits, or "No material deficit identified"; the indicators to examine (first five, with a "show all" switch); caveats. | Causal or prescriptive advice, or context variables reported as a lack |
@@ -59,9 +59,10 @@ error.
   wards, so a band or a recommendation is not evidence that one core ward is worse than another.
 - **The new-year rule is not published.** Front scores for another year must come from Janaagraha's
   own indicator rules, which are not published; the app accepts front scores but cannot build them.
-- **The 2022 crosswalk is approximate.** A later boundary file is matched to these wards by shared
-  area; a new ward that overlaps two old ones is flagged as split, and one that overlaps none is
-  marked no match and never guessed.
+- **A crosswalk is approximate.** A later boundary file is matched to these wards by shared area;
+  a new ward that overlaps two or more old wards is flagged as a composite match, one that overlaps
+  none is listed as no match and left out (never guessed), and a ward whose overlaps do not sum to
+  about 100% is flagged. Area-weighted features are approximate, never a result on the new wards.
 
 ## Files it reads
 
@@ -151,57 +152,51 @@ The dashboard also avoids these problems of the earlier versions:
   button that opens Simulate rank with that domain's inputs already selected, so the flow reads: this is the
   area of lack, now show what a change in it does to the band.
 
-## A new year for the same city (upload)
+## A new year for the same city (three paths)
 
-The **New year, same city** page takes one CSV for one year and opens the same pages on it. The 2013 score
-is the plain average of the five front scores (see the Scoring rule page), so a year that arrives with five
-front scores per ward needs no model: the total is computed by the official rule, not measured.
+The **New year, same city** page has three paths. Every path uses the saved final 2013 ridge model
+(`models/final_model.joblib`, penalty alpha 731.824222, the scaler learned on the 198 training wards, the
+saved 80% CV+ interval model). Nothing is fitted on an uploaded file, and the saved 2013 data, model and
+files are never changed.
 
-**Path 1, the five front scores.** One row per ward:
+**Path 1: score a year's wards (features in, score out).** A CSV with one or more wards and the 105 feature
+columns named as in `templates/input_template_features.csv` (download it on the page). Optional columns:
+`ward_no`, `ward name`/`ward_name`, `year`. No score column is needed and there is no minimum number of
+wards. Column names are matched ignoring case and extra spaces. A missing column, an empty or non-numeric
+value, a share outside 0-100, a group sum that does not match and a linked-column contradiction
+(`log_density`, `lights_per_1k`, `vehicles_per_tonne`, `lat_within_premises`) are refused with a message
+that names the column and row. Rows outside the 2013 training range are allowed and flagged as outside
+range. The page runs the 2013 model, shows a preview (ward id, predicted score, 80% interval, outside-range
+flag) and offers a download of the input CSV unchanged plus `predicted_score`, `pi_lo`, `pi_hi`. Every
+number is labelled as predicted by the 2013 model, with its interval. If the file has 50 or more wards it
+can be loaded as an uploaded year; with fewer, the page says path 2 needs 50 or more wards.
 
-| Column | Needed | Accepted spellings and case |
-|---|---|---|
-| `ward_no` | yes | `ward_no`, `ward no`, `WARD NO`, `ward_number`, `ward`, `wardno`; 1-198 (the 2009-2022 layer) |
-| `water` | yes | `water`, `water score` |
-| `environment` | yes | `environment`, `environment score`, `env` |
-| `sanitation` | yes | `sanitation`, `sanitation score`, `san` |
-| `mobility` | yes | `mobility`, `mobility score`, `mob` |
-| `amenities` | yes | `amenities`, `amenities score`, `amenity` |
-| `ward_name` | no | `ward_name`, `ward name`, `name` |
-| `year` | no | `year`, `survey_year` |
+**Path 2: run the app on a year (score column in, full interface).** A CSV with the 105 feature columns,
+a score column named `score`, `total`, `wqs` or `predicted_score` (matched ignoring case and spaces), and
+optionally `ward_no`, `ward name`/`ward_name`, `year`. No score column is refused with a message to run
+path 1 first; fewer than 50 wards is refused because path 2 needs 50 or more. The uploaded score is that
+year's score: the saved 2013 weights are used unchanged for contributions, what-if, simulate rank and
+diagnostics. Bands are recomputed from that year's score with the same five names and rule as 2013, and
+ranks are tie-aware min ranks. What-if uses that year's own features and its best observed levels (moving
+nothing gives 0.000). Every page is labelled with the year and the source: predicted by the 2013 model
+when the column is `predicted_score`, otherwise from the uploaded file.
 
-There is no `total` column on path 1: it is computed, rounded to two decimals, and banded with run 1's tie
-rule (a tie is never split across a band edge). A value outside 0-10, a duplicate ward number, a ward number
-not in the layer and a missing column are each named in a plain message; fewer than 50 wards is a warning
-(path 1 still runs, and the page says the bands are weak with few wards).
+**Path 3: changed wards (crosswalk).** A GeoJSON of a later ward boundary. The page refuses a file that is
+not readable GeoJSON or has no ward identifier property, naming the issue. Each new ward is intersected
+with the 198 old wards by polygon area: area-weighted fractions give a share for every old ward it
+overlaps. A new ward overlapping two or more old wards is flagged as a composite match; a new ward
+overlapping none is listed as no match and left out (never guessed); a ward whose overlaps do not sum to
+about 1 is flagged. The page builds area-weighted features from the matched old wards, runs the same path 1
+scoring on the new wards, offers the path 1 download, and lets the user load the result as an uploaded
+year, with maps drawn from the uploaded boundary joined on the ward identifier. These numbers are labelled
+as approximate: area-weighted from old wards. The 2022 boundary layer is not in the repository; the user
+supplies it.
 
-Worked example (two wards, so the page warns that the bands are weak):
-
-```csv
-ward_no,ward_name,year,water,environment,sanitation,mobility,amenities
-1,Kempegowda Ward,2019,6.10,5.00,4.20,7.30,5.80
-2,Chowdeshwari Ward,2019,4.00,3.60,5.10,4.40,6.20
-```
-
-Ward 1 totals (6.10 + 5.00 + 4.20 + 7.30 + 5.80) / 5 = 5.68 and ward 2 totals
-(4.00 + 3.60 + 5.10 + 4.40 + 6.20) / 5 = 4.66, both computed by the official rule, not measured.
-
-**Path 2, the model inputs and a measured total.** The file needs `ward_no`, the 105 columns named in
-`data/reference/feature_dictionary.csv`, and a measured `total` (`total`, `score` or `wqs`). The page
-refuses fewer than 50 wards, retrains the shipped pipeline (`wardq.models.make_model('ridge')`) on your
-file, reports the cross-validated R² and RMSE, and only then opens the pages, where every prediction is
-labelled estimated by a model trained on the frozen file, with its interval.
-
-**The upload is never stored.** Both uploads are read in memory (`pd.read_csv(io.BytesIO(...))`), kept in
-`st.session_state` for that browser session only, and the crosswalk file is parsed from the uploaded JSON.
-Nothing is written to disk, and a second session cannot see the first one's file. The buttons in the
-sidebar switch between the uploaded year and the frozen 2013 file.
-
-**The crosswalk to the 2022 delimitation.** The 2022 boundaries have 243 wards and the map layer here has
-198, so the page asks for the 2022 boundary file (GeoJSON) and intersects the polygons: each new ward is
-matched to the old ward it shares the most area with, the share of the area is shown, a new ward that
-overlaps two or more old wards is flagged as split, and a new ward that overlaps none of them is marked
-no match and is never guessed.
+**The upload is never stored.** Uploads are read in memory, kept in `st.session_state` for that browser
+session only, and parsed from the uploaded bytes. Nothing is written to disk, and a second session cannot
+see the first one's file. The sidebar **Year** switcher lists `2013 official` and every uploaded year of
+the session (named by its `year` value if present, else `uploaded year 1`, and so on). Switching back to
+`2013 official` restores the shipped view; a reload returns to it.
 
 ## Publishing (Streamlit Community Cloud)
 
@@ -220,7 +215,8 @@ no match and is never guessed.
 **Choose Python 3.13.** Community Cloud defaults to Python 3.12. Pick 3.13 in Advanced settings when
 you create the app. The saved model records Python 3.13 and the versions of numpy, pandas,
 scikit-learn, scipy and joblib; with another minor version, `wardq.models.check_model_card` stops the
-app and asks for a retrain. The Python version cannot be changed after deploy.
+app until the model is rebuilt with the matching Python version. The Python version cannot be changed
+after deploy.
 
 The map uses no tile server and needs no API key: the ward polygons are sent with the page. In a
 test run, the browser made no requests outside the app's own server.
