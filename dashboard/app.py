@@ -1688,7 +1688,8 @@ def add_uploaded_year(data: Data) -> str:
         n += 1
     from dataclasses import replace
     store[name] = replace(data, year=name)
-    st.session_state["year_view"] = name
+    # The Year selector already exists in this run, so request the switch for the next run.
+    st.session_state["pending_year_view"] = name
     return name
 
 
@@ -3430,6 +3431,9 @@ def main() -> None:
     # An uploaded year lives in this session only (st.session_state); nothing is written to disk.
     store = uploaded_years()
     options = ["2013 official", *list(store)]
+    pending = st.session_state.pop("pending_year_view", None)
+    if pending in options:
+        st.session_state["year_view"] = pending
     if st.session_state.get("year_view") not in options:
         st.session_state["year_view"] = "2013 official"
     with st.sidebar:

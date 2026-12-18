@@ -1047,6 +1047,116 @@ def test_year_switcher_restores_2013_and_keeps_uploads_in_the_session(app, data,
     assert list(fresh.sidebar.selectbox(key="year_view").options) == ["2013 official"]
 
 
+class FakeUpload:
+    """A small stand-in for a Streamlit UploadedFile (AppTest has no file-upload control)."""
+    def __init__(self, content: bytes, name: str = "upload.csv", mime: str = "text/csv"):
+        self._content = content
+        self.name = name
+        self.type = mime
+        self.size = len(content)
+
+    def getvalue(self) -> bytes:
+        return self._content
+
+    def read(self, *args) -> bytes:
+        return self._content
+
+
+def test_loading_a_path2_scored_csv_switches_the_year_without_exception(app, data, final_model):
+    wards = list(data.wards.index[:60])
+    upload, frame = path2_upload(app, data, final_model, wards)
+    assert upload.ok, upload.problems
+
+    baseline = goto(new_app(), 6, "Rankings")
+    base_table = baseline.dataframe[-1].value.copy()
+    base_labels = [m.label for m in baseline.metric]
+
+    at = AppTest.from_file(str(APP), default_timeout=TIMEOUT)
+    at.session_state["ny_year_file"] = FakeUpload(feature_csv(frame), "year_2019.csv")
+    at.run()
+    at.sidebar.radio(key="page").set_value("New year, same city").run()
+    assert not at.exception, [e.value for e in at.exception]
+    at.button(key="ny_use_year").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert not at.error, [e.value for e in at.error]
+    box = at.sidebar.selectbox(key="year_view")
+    assert list(box.options) == ["2013 official", "2019"]
+    assert box.value == "2019"
+    for page in ("Overview", "Rankings", "Map", "Ward profile", "What-if", "Diagnostics"):
+        at.sidebar.radio(key="page").set_value(page).run()
+        assert not at.exception, (page, [e.value for e in at.exception])
+        assert not at.error, (page, [e.value for e in at.error])
+        assert "2019" in page_text(at) or "from the uploaded file" in page_text(at), page
+    at.sidebar.radio(key="page").set_value("Rankings").run()
+    tab = at.dataframe[-1].value
+    assert "Score, 2019 (from the uploaded file)" in tab.columns
+    assert "Rank, 2019" in tab.columns and "Rank 2013" not in tab.columns
+
+    # switching back to 2013 official restores the 2013 view exactly
+    at.sidebar.selectbox(key="year_view").set_value("2013 official").run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert not at.error, [e.value for e in at.error]
+    pd.testing.assert_frame_equal(at.dataframe[-1].value, base_table)
+    assert [m.label for m in at.metric] == base_labels
+    # a reload starts on 2013 official with no uploaded years
+    fresh = new_app()
+    assert fresh.sidebar.selectbox(key="year_view").value == "2013 official"
+    assert list(fresh.sidebar.selectbox(key="year_view").options) == ["2013 official"]
+
+
+def test_loading_a_path1_result_as_a_year_switches_without_exception(app, data, final_model):
+    wards = list(data.wards.index[:60])
+    frame = features_frame(app, data, wards)                      # year 2019, no score column
+    upload = app.parse_features_upload(feature_csv(frame), final_model)
+    assert upload.ok, upload.problems
+
+    baseline = goto(new_app(), 6, "Rankings")
+    base_table = baseline.dataframe[-1].value.copy()
+
+    frame2 = features_frame(app, data, wards)
+    frame2["year"] = 2021
+    frame2["score"] = data.wards.loc[wards, "wqs_2013"].to_numpy() - 0.2
+
+    at = AppTest.from_file(str(APP), default_timeout=TIMEOUT)
+    at.session_state["ny_features_file"] = FakeUpload(feature_csv(frame), "features_2019.csv")
+    at.session_state["ny_year_file"] = FakeUpload(feature_csv(frame2), "year_2021.csv")
+    at.run()
+    at.sidebar.radio(key="page").set_value("New year, same city").run()
+    assert not at.exception, [e.value for e in at.exception]
+    at.button(key="ny_use_scored").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert not at.error, [e.value for e in at.error]
+    box = at.sidebar.selectbox(key="year_view")
+    assert list(box.options) == ["2013 official", "2019"]
+    assert box.value == "2019"
+    for page in ("Overview", "Rankings", "Map", "Ward profile", "What-if", "Diagnostics"):
+        at.sidebar.radio(key="page").set_value(page).run()
+        assert not at.exception, (page, [e.value for e in at.exception])
+        assert not at.error, (page, [e.value for e in at.error])
+        assert "2019" in page_text(at) or "predicted by the 2013 model" in page_text(at), page
+    at.sidebar.radio(key="page").set_value("Rankings").run()
+    assert "Predicted score, 2019 (2013 model)" in at.dataframe[-1].value.columns
+
+    # a second uploaded year (path 2, 2021) keeps the first one and switches to the new one
+    at.sidebar.radio(key="page").set_value("New year, same city").run()
+    assert not at.exception, [e.value for e in at.exception]
+    at.button(key="ny_use_year").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert not at.error, [e.value for e in at.error]
+    box = at.sidebar.selectbox(key="year_view")
+    assert list(box.options) == ["2013 official", "2019", "2021"]
+    assert box.value == "2021"
+    at.sidebar.selectbox(key="year_view").set_value("2019").run()
+    assert not at.exception and at.sidebar.selectbox(key="year_view").value == "2019"
+    at.sidebar.radio(key="page").set_value("Rankings").run()
+    assert "Predicted score, 2019 (2013 model)" in at.dataframe[-1].value.columns
+
+    # switching back to 2013 official restores the 2013 view exactly
+    at.sidebar.selectbox(key="year_view").set_value("2013 official").run()
+    assert not at.exception, [e.value for e in at.exception]
+    pd.testing.assert_frame_equal(at.dataframe[-1].value, base_table)
+
+
 def test_upload_names_follow_the_year_value_and_number_otherwise(app, data, final_model):
     wards = list(data.wards.index[:60])
     upload, _ = path2_upload(app, data, final_model, wards)
